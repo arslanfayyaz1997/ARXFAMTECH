@@ -123,49 +123,54 @@ function Header() {
 
 /* ================= VERTICAL HERO ALERT ================= */
 
-/* ================= HORIZONTAL HIRING ALERT ================= */
-
-function HiringAlert() {
-  const message = '🚨 ARSFAMTECH IS HIRING ITS NEW BATCH · APPLY NOW · ';
+function VerticalAlert() {
+  const message = 'ALERT · ARSFAMTECH IS HIRING ITS NEW BATCH · APPLY NOW ·';
 
   return (
-    <a
-      href="#apply"
+    <a href="#apply"
       aria-label="ARSFAMTECH is hiring its new batch. Apply now."
-      className="block overflow-hidden border-y border-white/20 bg-[#24452A] py-3 text-white"
-    >
-      <div className="hiring-slider flex w-max">
-        {[0, 1, 2, 3].map((item) => (
-          <span
-            key={item}
-            className="shrink-0 px-8 text-sm font-extrabold tracking-[0.15em] sm:text-base"
-          >
-            {message}
-          </span>
-        ))}
-      </div>
-
+      className="absolute right-0 top-1/2 z-30 flex h-64 w-[34px] -translate-y-1/2 flex-col overflow-hidden border-y border-l border-white/25 bg-[#355E3B] text-white shadow-lg">
       <style>{`
-        @keyframes hiring-slider {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
+        @keyframes vertical-alert-scroll {
+          from { transform: translateY(0); }
+          to { transform: translateY(-50%); }
         }
-
-        .hiring-slider {
-          animation: hiring-slider 22s linear infinite;
+        .vertical-alert-track {
+          display: flex;
+          flex-direction: column;
+          animation: vertical-alert-scroll 15s linear infinite;
         }
-
-        .hiring-slider:hover {
+        .vertical-alert-track:hover {
           animation-play-state: paused;
         }
-
         @media (prefers-reduced-motion: reduce) {
-          .hiring-slider { animation: none; }
+          .vertical-alert-track { animation: none; }
         }
       `}</style>
+
+      <div className="shrink-0 bg-[#24452A] py-2 text-center text-[9px] font-black tracking-widest">
+        ALERT
+      </div>
+
+      <div className="flex-1 overflow-hidden">
+        <div className="vertical-alert-track">
+          {[0, 1, 2, 3].map(item => (
+            <span key={item}
+              aria-hidden={item > 1}
+              className="flex h-32 shrink-0 items-center justify-center py-2 text-[10px] font-bold tracking-widest"
+              style={{
+                writingMode: 'vertical-rl',
+                transform: 'rotate(180deg)'
+              }}>
+              {message}
+            </span>
+          ))}
+        </div>
+      </div>
     </a>
   );
 }
+
 /* ================= ANIMATED STATISTICS ================= */
 
 function StatCard({ value, label, index, color }: {
@@ -226,7 +231,7 @@ function Hero() {
       <div className="pointer-events-none absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-[#9DBA9E]/15 blur-[100px]" />
       <div className="pointer-events-none absolute -bottom-40 -left-32 -z-10 h-96 w-96 rounded-full bg-[#789879]/20 blur-[100px]" />
 
-      <HiringAlert />
+      <VerticalAlert />
 
       <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 pr-8 md:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] md:gap-14 md:pr-10">
 
