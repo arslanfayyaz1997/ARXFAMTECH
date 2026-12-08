@@ -234,30 +234,48 @@ function Hero() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#183D27] via-[#355E3B] to-[#456B4A]" />
 
         {/* Top Left Glow */}
-        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-[#A8C9A8]/20 blur-[130px]" />
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-[#A8C9A8]/25 blur-[130px]" />
 
         {/* Right Glow */}
-        <div className="absolute -right-32 top-1/4 h-[450px] w-[450px] rounded-full bg-[#B8D5B8]/15 blur-[130px]" />
+        <div className="absolute -right-32 top-1/4 h-[450px] w-[450px] rounded-full bg-[#B8D5B8]/20 blur-[130px]" />
 
         {/* Bottom Glow */}
         <div className="absolute -bottom-48 left-1/4 h-[500px] w-[500px] rounded-full bg-[#183A20]/50 blur-[130px]" />
 
-        {/* Technology Grid */}
+        {/* BRIGHT TECHNOLOGY GRID */}
         <div
-          className="absolute inset-0 opacity-[0.08]"
+          className="absolute inset-0 opacity-100"
           style={{
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.3) 1px, transparent 1px)",
-            backgroundSize: "55px 55px"
+            backgroundImage: `
+              linear-gradient(rgba(220,255,220,0.20) 1.5px, transparent 1.5px),
+              linear-gradient(90deg, rgba(220,255,220,0.20) 1.5px, transparent 1.5px)
+            `,
+            backgroundSize: "55px 55px",
+            maskImage: "linear-gradient(to bottom, black, transparent 95%)"
           }}
         />
 
-        {/* Decorative Circle Outline */}
-        <div className="absolute -right-32 top-16 h-[500px] w-[500px] rounded-full border border-white/[0.08]" />
-        <div className="absolute -right-16 top-32 h-[370px] w-[370px] rounded-full border border-white/[0.08]" />
+        {/* Extra Glowing Grid Highlight */}
+        <div
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage: `
+              linear-gradient(rgba(190,255,190,0.12) 2px, transparent 2px),
+              linear-gradient(90deg, rgba(190,255,190,0.12) 2px, transparent 2px)
+            `,
+            backgroundSize: "220px 220px"
+          }}
+        />
+
+        {/* BRIGHT DECORATIVE CIRCLE OUTLINES */}
+        <div className="absolute -right-32 top-16 h-[500px] w-[500px] rounded-full border-2 border-[#C5E8C8]/35 shadow-[0_0_35px_rgba(197,232,200,0.12)]" />
+
+        <div className="absolute -right-16 top-32 h-[370px] w-[370px] rounded-full border border-[#D8F5DA]/40 shadow-[0_0_25px_rgba(216,245,218,0.12)]" />
+
+        <div className="absolute right-12 top-48 h-[200px] w-[200px] rounded-full border border-[#D8F5DA]/25" />
 
         {/* Bottom Light Line */}
-        <div className="absolute bottom-0 h-px w-full bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+        <div className="absolute bottom-0 h-[2px] w-full bg-gradient-to-r from-transparent via-[#D8F5DA]/70 to-transparent shadow-[0_0_15px_rgba(216,245,218,0.4)]" />
       </div>
 
       <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 pr-8 md:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] md:gap-14 md:pr-10">
@@ -336,6 +354,7 @@ function Hero() {
     </section>
   );
 }
+
 
 
 /* ================= INTERNSHIPS ================= */
