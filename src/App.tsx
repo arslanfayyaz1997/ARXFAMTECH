@@ -1,4 +1,4 @@
-yeh code diya tha last import { useEffect, useRef, useState, FormEvent } from 'react';
+import { useEffect, useRef, useState, FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import {
   Menu, X, ArrowUp, ChevronRight, BadgeCheck, Clock, Award,
