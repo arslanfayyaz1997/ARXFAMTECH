@@ -137,11 +137,13 @@ function Header() {
 function StatCard({
   value,
   label,
-  index
+  index,
+  color
 }: {
   value: number;
   label: string;
   index: number;
+  color: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const visible = useInView(ref, { once: true });
@@ -149,19 +151,15 @@ function StatCard({
 
   useEffect(() => {
     if (!visible) return;
-
-    const duration = 1800;
+    const duration = 1900;
     const start = performance.now();
     let frame = 0;
-
     const update = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
       setCount(Math.round(value * eased));
-
       if (progress < 1) frame = requestAnimationFrame(update);
     };
-
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
   }, [visible, value]);
@@ -169,16 +167,19 @@ function StatCard({
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y: 22, scale: 0.96 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true }}
-      transition={{ delay: index * 0.15, duration: 0.6 }}
-      className="min-w-0 border-b border-white/20 pb-5 last:border-b-0 last:pb-0"
+      transition={{ delay: index * 0.16, duration: 0.65 }}
+      className="border-b border-white/20 pb-5 last:border-b-0 last:pb-0"
     >
-      <p className="font-display text-4xl font-extrabold tracking-tight text-white md:text-5xl">
-        {count.toLocaleString('en-US')}<span className="text-[#BDD2BE]">+</span>
+      <p
+        className="font-display text-5xl font-black leading-none tracking-tight drop-shadow-sm sm:text-6xl md:text-6xl xl:text-7xl"
+        style={{ color }}
+      >
+        {count.toLocaleString('en-US')}<span className="ml-0.5">+</span>
       </p>
-      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/65 md:text-sm">
+      <p className="mt-2 text-xs font-bold uppercase tracking-[0.17em] text-white/85 md:text-sm">
         {label}
       </p>
     </motion.div>
@@ -191,7 +192,7 @@ function Hero() {
   return (
     <section
       id="home"
-      className="relative isolate flex min-h-[calc(100svh-76px)] items-center overflow-hidden bg-transparent px-5 py-8 text-white md:min-h-[calc(100svh-80px)] md:py-9"
+      className="relative isolate flex min-h-[100svh] items-center overflow-hidden bg-transparent px-5 pb-8 pt-24 text-white sm:pt-28 md:pt-28 md:pb-10"
     >
       <div
         aria-hidden
@@ -204,7 +205,7 @@ function Hero() {
       <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-[#9DBA9E]/15 blur-[100px]" />
       <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 -z-10 h-96 w-96 rounded-full bg-[#789879]/20 blur-[100px]" />
 
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 md:grid-cols-[minmax(0,1.45fr)_minmax(230px,0.55fr)] md:gap-12">
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] md:gap-14">
         <div className="max-w-4xl">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -274,16 +275,16 @@ function Hero() {
           initial={{ opacity: 0, x: 28 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.35, duration: 0.75 }}
-          className="w-full max-w-xs justify-self-start md:justify-self-end"
+          className="w-full max-w-sm justify-self-start md:justify-self-end"
           aria-label="ARSFAMTECH highlights"
         >
           <p className="mb-5 text-xs font-extrabold tracking-[0.22em] text-[#BDD2BE]">
             OUR IMPACT
           </p>
           <div className="space-y-5">
-            <StatCard value={200} label="Learners Mentored" index={0} />
-            <StatCard value={tracks.length} label="Internship Tracks" index={1} />
-            <StatCard value={services.length} label="Digital Services" index={2} />
+            <StatCard value={300} label="Interns Mentored" index={0} color="#FDE68A" />
+            <StatCard value={tracks.length} label="Internship Tracks" index={1} color="#93C5FD" />
+            <StatCard value={services.length} label="Digital Services" index={2} color="#F9A8D4" />
           </div>
         </motion.aside>
 
@@ -520,10 +521,10 @@ function Apply() {
           <span className="inline-flex items-center rounded-full border border-[#355E3B]/15 bg-white/65 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#355E3B] shadow-sm">
             Your next step starts here
           </span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-[#183B22] md:text-5xl">
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-white drop-shadow-sm md:text-5xl">
             Apply for an Internship
           </h2>
-          <p className="mt-4 text-sm leading-7 text-[#355E3B]/80 md:text-base">
+          <p className="mt-4 text-sm leading-7 text-white/85 md:text-base">
             Take the first step towards practical experience. Complete the application
             below with accurate information. Our team will review your details and
             contact shortlisted applicants.
