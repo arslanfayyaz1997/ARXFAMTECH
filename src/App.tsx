@@ -191,7 +191,7 @@ function Hero() {
   return (
     <section
       id="home"
-      className="relative isolate overflow-hidden bg-transparent px-5 pb-14 pt-32 text-white md:pb-20 md:pt-40"
+      className="relative isolate flex min-h-[calc(100svh-76px)] items-center overflow-hidden bg-transparent px-5 py-8 text-white md:min-h-[calc(100svh-80px)] md:py-9"
     >
       <div
         aria-hidden
@@ -204,13 +204,13 @@ function Hero() {
       <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-[#9DBA9E]/15 blur-[100px]" />
       <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 -z-10 h-96 w-96 rounded-full bg-[#789879]/20 blur-[100px]" />
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-12 md:grid-cols-[minmax(0,1.45fr)_minmax(250px,0.55fr)] md:gap-16">
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 md:grid-cols-[minmax(0,1.45fr)_minmax(230px,0.55fr)] md:gap-12">
         <div className="max-w-4xl">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-bold tracking-[0.15em] text-[#DCE9DC] backdrop-blur"
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-bold tracking-[0.15em] text-[#DCE9DC] backdrop-blur"
           >
             <Sparkles size={15} />
             GLOBAL INTERNSHIP & TECHNOLOGY PLATFORM
@@ -220,7 +220,7 @@ function Hero() {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.25em] text-[#BDD2BE] md:text-base"
+            className="mb-2 font-display text-xs font-extrabold uppercase tracking-[0.25em] text-[#BDD2BE] md:text-base"
           >
             LEARN · BUILD · GROW
           </motion.p>
@@ -229,7 +229,7 @@ function Hero() {
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.8 }}
-            className="font-display text-5xl font-extrabold leading-[1.08] tracking-tight md:text-7xl"
+            className="font-display text-4xl font-extrabold leading-[1.06] tracking-tight sm:text-5xl md:text-6xl xl:text-7xl"
           >
             Build Skills.
             <br />
@@ -242,7 +242,7 @@ function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35 }}
-            className="mt-6 max-w-2xl text-sm leading-7 text-white/75 md:text-lg md:leading-8"
+            className="mt-4 max-w-xl text-sm leading-6 text-white/75 md:mt-5 md:text-base md:leading-7"
           >
             ARSFAMTECH is a global internship and technology learning
             platform designed to help students and aspiring professionals
@@ -258,7 +258,7 @@ function Hero() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5 }}
-            className="mt-8 flex flex-wrap gap-3"
+            className="mt-5 flex flex-wrap gap-3 md:mt-6"
           >
             <a
               href="#internships"
@@ -274,20 +274,20 @@ function Hero() {
           initial={{ opacity: 0, x: 28 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.35, duration: 0.75 }}
-          className="w-full max-w-sm justify-self-start md:justify-self-end"
+          className="w-full max-w-xs justify-self-start md:justify-self-end"
           aria-label="ARSFAMTECH highlights"
         >
-          <p className="mb-7 text-xs font-extrabold tracking-[0.22em] text-[#BDD2BE]">
+          <p className="mb-5 text-xs font-extrabold tracking-[0.22em] text-[#BDD2BE]">
             OUR IMPACT
           </p>
-          <div className="space-y-6">
+          <div className="space-y-5">
             <StatCard value={200} label="Learners Mentored" index={0} />
             <StatCard value={tracks.length} label="Internship Tracks" index={1} />
             <StatCard value={services.length} label="Digital Services" index={2} />
           </div>
         </motion.aside>
 
-        <div className="col-span-full mt-1 flex items-center gap-3 text-xs font-semibold tracking-wide text-white/50">
+        <div className="col-span-full mt-0 flex items-center gap-3 text-[10px] font-semibold tracking-wide text-white/50 md:text-xs">
           <span className="h-px w-10 bg-white/40" />
           PRACTICAL LEARNING · REAL PROJECTS · CAREER GROWTH
         </div>
@@ -317,17 +317,19 @@ function Internships() {
     'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80',
     'https://images.unsplash.com/photo-1535378620166-273708d44e4c?auto=format&fit=crop&w=900&q=80',
     'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9?auto=format&fit=crop&w=900&q=80'
+    'https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=900&q=85'
   ];
 
   return (
     <section id="internships" className="mx-auto max-w-7xl px-5 py-16 md:py-20">
       <div className="max-w-2xl">
-        <p className="text-xs font-extrabold uppercase tracking-[.18em] text-leaf-700">Find your direction</p>
-        <h2 className="mt-2 font-display text-3xl font-extrabold md:text-5xl">Explore Our Internship Programs</h2>
-        <p className="mt-3 text-sm leading-6 text-leaf-900/75 md:text-base">
-          Choose a learning path, strengthen your technical skills and turn
-          what you learn into practical project experience.
+        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">Find Your Direction · Build Your Future</p>
+        <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white md:text-5xl">Explore Our Internship Programs</h2>
+        <h3 className="mt-4 font-display text-lg font-bold tracking-tight text-white md:text-2xl">Choose Your Learning Path</h3>
+        <p className="mt-2 text-sm leading-7 text-white/85 md:text-base md:leading-8">
+          Choose a program that matches your ambition. Develop in-demand skills,
+          gain hands-on experience through practical projects, and create work you can
+          confidently showcase in your professional portfolio.
         </p>
       </div>
 
@@ -368,7 +370,7 @@ function Internships() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
                 <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-bold text-leaf-900">
                   <BadgeCheck size={13} className="text-leaf-600" />
-                  Internship Track
+                  Verified Internship
                 </span>
               </div>
 
@@ -383,7 +385,7 @@ function Internships() {
                 </div>
 
                 <a href="#apply" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-leaf-800 px-4 py-2.5 text-sm font-bold text-leaf-900 transition hover:bg-leaf-900 hover:text-white">
-                  Explore Track <ChevronRight size={16} />
+                  Apply Now <ChevronRight size={16} />
                 </a>
               </div>
             </motion.article>
@@ -391,17 +393,8 @@ function Internships() {
         })}
       </div>
 
-      <div className="mt-12 rounded-2xl bg-gradient-to-br from-leaf-900 to-leaf-700 p-7 text-center text-white md:p-10">
-        <h3 className="font-display text-2xl font-extrabold md:text-3xl">Ready to Start Your Journey?</h3>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-white/80">
-          Choose your preferred track and take the next step towards practical experience.
-        </p>
-        <a href="#apply" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-leaf-900 transition hover:-translate-y-1">
-          Apply Now <ChevronRight size={17} />
-        </a>
-      </div>
-      <p className="mt-3 text-xs text-leaf-900/60">
-        *Recognition is subject to successful completion and program requirements.
+      <p className="mt-8 text-center text-xs text-white/70">
+        *Certificates and recognition are subject to successful completion and program requirements.
       </p>
     </section>
   );
@@ -409,58 +402,311 @@ function Internships() {
 
 /* ================= APPLICATION FORM ================= */
 
-const field = 'mt-1 w-full rounded-xl border border-leaf-200 bg-white px-4 py-2.5';
+const field = 'mt-2 w-full rounded-xl border border-[#D7E3D8] bg-white px-4 py-3 text-sm text-[#183B22] outline-none transition placeholder:text-slate-400 focus:border-[#355E3B] focus:ring-4 focus:ring-[#355E3B]/10';
+const labelClass = 'block text-sm font-semibold text-[#24452A]';
+
+type ApplicationData = {
+  fullName: string;
+  email: string;
+  whatsapp: string;
+  city: string;
+  gender: string;
+  qualification: string;
+  institute: string;
+  status: string;
+  program: string;
+  duration: string;
+  feeAgreement: boolean;
+  github: string;
+  linkedin: string;
+  laptop: string;
+  source: string;
+  question: string;
+};
+
+const initialApplication: ApplicationData = {
+  fullName: '',
+  email: '',
+  whatsapp: '',
+  city: '',
+  gender: '',
+  qualification: '',
+  institute: '',
+  status: '',
+  program: tracks[0]?.n || '',
+  duration: '2 weeks',
+  feeAgreement: false,
+  github: '',
+  linkedin: '',
+  laptop: '',
+  source: '',
+  question: ''
+};
 
 function Apply() {
+  const [step, setStep] = useState(0);
+  const [data, setData] = useState<ApplicationData>(initialApplication);
   const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    setMessage(
-      CONFIG.applyEndpoint
-        ? 'Please connect your application endpoint to enable submissions.'
-        : 'Applications are not open yet: no form backend is connected.'
-    );
+  const update = (key: keyof ApplicationData, value: string | boolean) => {
+    setData(current => ({ ...current, [key]: value }));
+    setMessage('');
   };
 
+  const stepValid = () => {
+    if (step === 0) {
+      return data.fullName.trim() && data.email.trim() && data.whatsapp.trim() &&
+        data.city.trim() && data.gender;
+    }
+    if (step === 1) {
+      return data.qualification && data.institute.trim() && data.status;
+    }
+    if (step === 2) return data.program && data.duration === '2 weeks';
+    if (step === 3) return data.feeAgreement;
+    if (step === 4) return data.laptop && data.source;
+    return true;
+  };
+
+  const next = () => {
+    if (!stepValid()) {
+      setMessage('Please complete all required fields in this section before continuing.');
+      return;
+    }
+    setMessage('');
+    setStep(current => Math.min(4, current + 1));
+  };
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!stepValid()) {
+      setMessage('Please complete all required fields before submitting your application.');
+      return;
+    }
+    if (!CONFIG.applyEndpoint) {
+      setMessage('The application form is ready, but submissions are not connected yet. Please connect the form endpoint in config.ts before publishing.');
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(CONFIG.applyEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...data,
+          formName: 'Internlytic Technologies Internship Program 2026',
+          internshipDuration: '2 weeks'
+        })
+      });
+      if (!response.ok) throw new Error('Submission failed');
+      setMessage('Your application has been submitted successfully. Thank you for applying!');
+      setData(initialApplication);
+      setStep(0);
+    } catch {
+      setMessage('We could not submit your application right now. Please try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const steps = ['Personal Details', 'Education Details', 'Internship Selection', 'Fee & Payment Policy', 'Additional Information'];
+
   return (
-    <section id="apply" className="bg-transparent px-5 py-20">
-      <div className="mx-auto max-w-3xl">
-        <h2 className="font-display text-3xl font-extrabold">Apply for an internship</h2>
-        <form onSubmit={onSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
-          {[
-            ['Full name', 'text'],
-            ['Email', 'email'],
-            ['WhatsApp number', 'tel'],
-            ['Country', 'text'],
-            ['Education', 'text'],
-            ['LinkedIn profile', 'url']
-          ].map(([label, type]) => (
-            <label key={label} className="text-sm font-medium">
-              {label}
-              <input className={field} type={type} required={label !== 'LinkedIn profile'} />
-            </label>
-          ))}
+    <section id="apply" className="bg-transparent px-5 py-20 md:py-24">
+      <div className="mx-auto max-w-4xl">
+        <div className="mx-auto mb-9 max-w-2xl text-center">
+          <span className="inline-flex items-center rounded-full border border-[#355E3B]/15 bg-white/65 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#355E3B] shadow-sm">
+            Your next step starts here
+          </span>
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-[#183B22] md:text-5xl">
+            Apply for an Internship
+          </h2>
+          <p className="mt-4 text-sm leading-7 text-[#355E3B]/80 md:text-base">
+            Take the first step towards practical experience. Complete the application
+            below with accurate information. Our team will review your details and
+            contact shortlisted applicants.
+          </p>
+        </div>
 
-          <label className="text-sm font-medium sm:col-span-2">
-            Preferred internship track
-            <select className={field}>
-              {tracks.map(track => <option key={track.n}>{track.n}</option>)}
-            </select>
-          </label>
+        <div className="overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-[0_24px_80px_rgba(24,59,34,0.14)]">
+          <div className="bg-gradient-to-r from-[#24452A] via-[#355E3B] to-[#527653] px-6 py-7 text-white md:px-9">
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-white/70">Internlytic Technologies</p>
+            <h3 className="mt-2 font-display text-xl font-extrabold md:text-2xl">Internship Program 2026</h3>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
+              2-week · 100% remote · Unpaid internship · 15 technical domains
+            </p>
+            <div className="mt-6 flex items-center gap-2" aria-label={`Section ${step + 1} of 5`}>
+              {steps.map((item, index) => (
+                <div key={item} className={`h-1.5 flex-1 rounded-full ${index <= step ? 'bg-white' : 'bg-white/25'}`} />
+              ))}
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-white/80">
+              <span>Section {step + 1} of 5 · {steps[step]}</span>
+              <span>{Math.round(((step + 1) / 5) * 100)}% complete</span>
+            </div>
+          </div>
 
-          <label className="text-sm font-medium sm:col-span-2">
-            Why do you want to join?
-            <textarea rows={4} className={field} />
-          </label>
+          <form onSubmit={onSubmit} className="p-6 md:p-9">
+            {step === 0 && (
+              <div>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Welcome to Internlytic Technologies!</h4>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Thank you for your interest in joining our internship program. We help students and aspiring professionals build practical skills through hands-on learning, real-world projects, and collaborative experiences.
+                </p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl bg-[#F4F8F4] p-4">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">Internship Details</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">Duration: <strong>2 Weeks</strong><br />Mode: <strong>100% Remote</strong><br />Type: <strong>Unpaid Internship</strong><br />Available Fields: <strong>15 Technical Domains</strong></p>
+                  </div>
+                  <div className="rounded-xl bg-[#F4F8F4] p-4">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">What You Will Gain</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">Practical project experience<br />Technical skill development<br />Portfolio, GitHub & LinkedIn exposure<br />Team collaboration experience</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F4F8F4] p-4 sm:col-span-2">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">Certification & Top Performer Recognition</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">Eligible interns who successfully complete the program receive an official Internship Completion Certificate and Letter of Recommendation (LOR), subject to program requirements. The Top 1 intern receives a Special Top Performer Certificate, and the Top 5 projects may be featured on our official website with rankings.</p>
+                  </div>
+                </div>
+                <p className="mt-5 text-sm font-semibold text-[#355E3B]">Please provide accurate information. Our team will review applications and contact selected candidates through their provided details.</p>
+                <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                  <label className={labelClass}>Full Name (As per Certificate) *
+                    <input className={field} value={data.fullName} onChange={e => update('fullName', e.target.value)} placeholder="Enter your full name" required />
+                  </label>
+                  <label className={labelClass}>Email Address *
+                    <input className={field} type="email" value={data.email} onChange={e => update('email', e.target.value)} placeholder="you@example.com" required />
+                  </label>
+                  <label className={labelClass}>WhatsApp Number *
+                    <input className={field} type="tel" value={data.whatsapp} onChange={e => update('whatsapp', e.target.value)} placeholder="+92 3XX XXXXXXX" required />
+                  </label>
+                  <label className={labelClass}>City *
+                    <input className={field} value={data.city} onChange={e => update('city', e.target.value)} placeholder="Your city" required />
+                  </label>
+                  <label className={`${labelClass} sm:col-span-2`}>Gender *
+                    <select className={field} value={data.gender} onChange={e => update('gender', e.target.value)} required>
+                      <option value="">Select your gender</option>
+                      <option>Male</option><option>Female</option><option>Other</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            )}
 
-          <button className="btn btn-p sm:col-span-2 justify-center">Submit application</button>
-          {message && <p role="status" className="text-sm sm:col-span-2">{message}</p>}
-        </form>
+            {step === 1 && (
+              <div>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Education Details</h4>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Please provide your educational information, including your qualification, institute, and current status.</p>
+                <div className="mt-6 grid gap-5">
+                  <label className={labelClass}>Highest Qualification *
+                    <select className={field} value={data.qualification} onChange={e => update('qualification', e.target.value)} required>
+                      <option value="">Select highest qualification</option>
+                      <option>Matric</option><option>Intermediate</option><option>Diploma</option><option>Bachelor's</option><option>M.Phil / PhD</option>
+                    </select>
+                  </label>
+                  <label className={labelClass}>Institute / University Name *
+                    <input className={field} value={data.institute} onChange={e => update('institute', e.target.value)} placeholder="Enter institute or university name" required />
+                  </label>
+                  <label className={labelClass}>Current Status *
+                    <select className={field} value={data.status} onChange={e => update('status', e.target.value)} required>
+                      <option value="">Select current status</option><option>Student</option><option>Graduate</option><option>Other</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Internship Selection</h4>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Choose the program that best matches your interests, skills, and career goals.</p>
+                <div className="mt-6 grid gap-5">
+                  <label className={labelClass}>Select Your Internship Program *
+                    <select className={field} value={data.program} onChange={e => update('program', e.target.value)} required>
+                      {tracks.map(track => <option key={track.n} value={track.n}>{track.n}</option>)}
+                    </select>
+                  </label>
+                  <div className="rounded-2xl border border-[#D7E3D8] bg-[#F4F8F4] p-5">
+                    <p className="text-sm font-bold text-[#24452A]">Internship Duration *</p>
+                    <p className="mt-1 text-sm text-slate-600">All internship programs have a fixed duration of two weeks.</p>
+                    <label className="mt-4 flex items-center gap-3 text-sm font-semibold text-[#24452A]">
+                      <input type="radio" checked={data.duration === '2 weeks'} onChange={() => update('duration', '2 weeks')} />
+                      2 weeks
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Internship Fee & Payment Policy</h4>
+                <div className="mt-5 rounded-2xl border border-[#D7E3D8] bg-[#F4F8F4] p-5 text-sm leading-7 text-slate-700">
+                  <p>Please note that the internship program at Internlytic Technologies carries an internship fee of <strong className="text-[#24452A]">PKR 500</strong>.</p>
+                  <p className="mt-3">Participants are required to pay the internship fee upon completion of their internship and before requesting or receiving their eligible internship completion certificate, Letter of Recommendation (LOR), or other completion documents.</p>
+                  <p className="mt-3">Internship certificates and recommendation letters remain subject to successful completion of the program and the company's applicable eligibility criteria.</p>
+                </div>
+                <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-[#D7E3D8] p-4 text-sm font-semibold leading-6 text-[#24452A]">
+                  <input className="mt-1 h-4 w-4 accent-[#355E3B]" type="checkbox" checked={data.feeAgreement} onChange={e => update('feeAgreement', e.target.checked)} />
+                  I acknowledge and agree to the PKR 500 internship fee and understand that payment is required before receiving my eligible internship completion documents. *
+                </label>
+              </div>
+            )}
+
+            {step === 4 && (
+              <div>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Additional Information</h4>
+                <p className="mt-2 text-sm leading-6 text-slate-600">A few final details will help us understand your resources and how you found our program.</p>
+                <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                  <label className={labelClass}>GitHub Profile Link (If Available)
+                    <input className={field} type="url" value={data.github} onChange={e => update('github', e.target.value)} placeholder="https://github.com/username" />
+                  </label>
+                  <label className={labelClass}>LinkedIn Profile Link (If Available)
+                    <input className={field} type="url" value={data.linkedin} onChange={e => update('linkedin', e.target.value)} placeholder="https://linkedin.com/in/username" />
+                  </label>
+                  <label className={labelClass}>Do you have access to a laptop or computer? *
+                    <select className={field} value={data.laptop} onChange={e => update('laptop', e.target.value)} required>
+                      <option value="">Select an option</option><option>Yes</option><option>No</option>
+                    </select>
+                  </label>
+                  <label className={labelClass}>How did you hear about Internlytic Technologies? *
+                    <select className={field} value={data.source} onChange={e => update('source', e.target.value)} required>
+                      <option value="">Select a source</option><option>Facebook</option><option>Instagram</option><option>LinkedIn</option><option>WhatsApp</option><option>Friend / Referral</option>
+                    </select>
+                  </label>
+                  <label className={`${labelClass} sm:col-span-2`}>Any Questions or Concerns?
+                    <textarea className={field} rows={4} value={data.question} onChange={e => update('question', e.target.value)} placeholder="Write your question here (optional)" />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {message && <p role="status" className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{message}</p>}
+            <div className="mt-8 flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <button type="button" onClick={() => { setMessage(''); setStep(current => Math.max(0, current - 1)); }} disabled={step === 0}
+                className="rounded-xl border border-[#D7E3D8] px-6 py-3 text-sm font-bold text-[#355E3B] transition hover:bg-[#F4F8F4] disabled:cursor-not-allowed disabled:opacity-40">
+                Back
+              </button>
+              {step < 4 ? (
+                <button type="button" onClick={next} className="rounded-xl bg-[#355E3B] px-7 py-3 text-sm font-bold text-white shadow-lg shadow-[#355E3B]/20 transition hover:-translate-y-0.5 hover:bg-[#24452A]">
+                  Next Section <ChevronRight className="ml-2 inline" size={16} />
+                </button>
+              ) : (
+                <button type="submit" disabled={busy} className="rounded-xl bg-[#355E3B] px-7 py-3 text-sm font-bold text-white shadow-lg shadow-[#355E3B]/20 transition hover:-translate-y-0.5 hover:bg-[#24452A] disabled:opacity-60">
+                  {busy ? 'Submitting...' : 'Submit Application'}
+                </button>
+              )}
+            </div>
+            <p className="mt-5 text-center text-xs leading-5 text-slate-500">
+              By submitting this form, you confirm that the information provided is accurate and complete.
+            </p>
+          </form>
+        </div>
       </div>
     </section>
   );
 }
+
 
 /* ================= SERVICES ================= */
 
