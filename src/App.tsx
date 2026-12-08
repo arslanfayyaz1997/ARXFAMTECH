@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, FormEvent } from 'react';
+yeh code diya tha last import { useEffect, useRef, useState, FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import {
   Menu, X, ArrowUp, ChevronRight, BadgeCheck, Clock, Award,
@@ -898,7 +898,7 @@ function Founder() {
           ARSFAMTECH was founded by Arslan Fayyaz with a vision to make technology, practical learning, and digital opportunities more accessible. The platform brings together internships, professional learning, software development, creative services, and AI-powered innovation under one ecosystem.
         </p>
         <a href={CONFIG.founderLinkedIn} className="mt-6 inline-flex items-center gap-2 border border-white/40 px-5 py-3 font-bold text-white transition hover:bg-white/15">
-          <Linkedin size={18} /> LinkedIn
+          <Linkedin size={18} /> Linkedin
         </a>
       </div>
     </section>
