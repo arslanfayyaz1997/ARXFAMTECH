@@ -1179,6 +1179,7 @@ export default function App() {
           background: 'linear-gradient(180deg, #355E3B 0%, #3D6542 14%, #496F4E 29%, #5D805F 45%, #789879 61%, #91AC92 76%, #AFC6AF 89%, #C8DCC8 100%)'
         }}>
         <Hero />
+        <HorizontalAlert />
         <Internships />
         <Apply />
         <Services />
