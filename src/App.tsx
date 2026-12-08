@@ -121,52 +121,52 @@ function Header() {
   );
 }
 
-/* ================= VERTICAL HERO ALERT ================= */
+/* ================= HORIZONTAL HERO ALERT ================= */
 
-function VerticalAlert() {
+function HorizontalAlert() {
   const message = 'ALERT · ARSFAMTECH IS HIRING ITS NEW BATCH · APPLY NOW ·';
 
   return (
-    <a href="#apply"
+    <a
+      href="#apply"
       aria-label="ARSFAMTECH is hiring its new batch. Apply now."
-      className="absolute right-0 top-1/2 z-30 flex h-64 w-[34px] -translate-y-1/2 flex-col overflow-hidden border-y border-l border-white/25 bg-[#355E3B] text-white shadow-lg">
+      className="block w-full overflow-hidden border-y border-white/20 bg-[#24452A] py-3 text-white"
+    >
+      <div className="hiring-marquee flex w-max">
+        {[0, 1].map(group => (
+          <div key={group} className="flex shrink-0">
+            {[0, 1, 2, 3].map(item => (
+              <span
+                key={`${group}-${item}`}
+                className="shrink-0 px-8 text-sm font-extrabold tracking-[0.15em] sm:text-base"
+              >
+                {message}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+
       <style>{`
-        @keyframes vertical-alert-scroll {
-          from { transform: translateY(0); }
-          to { transform: translateY(-50%); }
+        @keyframes hiring-marquee {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
         }
-        .vertical-alert-track {
-          display: flex;
-          flex-direction: column;
-          animation: vertical-alert-scroll 15s linear infinite;
+
+        .hiring-marquee {
+          animation: hiring-marquee 25s linear infinite;
         }
-        .vertical-alert-track:hover {
+
+        .hiring-marquee:hover {
           animation-play-state: paused;
         }
+
         @media (prefers-reduced-motion: reduce) {
-          .vertical-alert-track { animation: none; }
+          .hiring-marquee {
+            animation: none;
+          }
         }
       `}</style>
-
-      <div className="shrink-0 bg-[#24452A] py-2 text-center text-[9px] font-black tracking-widest">
-        ALERT
-      </div>
-
-      <div className="flex-1 overflow-hidden">
-        <div className="vertical-alert-track">
-          {[0, 1, 2, 3].map(item => (
-            <span key={item}
-              aria-hidden={item > 1}
-              className="flex h-32 shrink-0 items-center justify-center py-2 text-[10px] font-bold tracking-widest"
-              style={{
-                writingMode: 'vertical-rl',
-                transform: 'rotate(180deg)'
-              }}>
-              {message}
-            </span>
-          ))}
-        </div>
-      </div>
     </a>
   );
 }
