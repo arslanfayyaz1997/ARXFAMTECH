@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import {
   Menu, X, ArrowUp, ChevronRight, BadgeCheck, Clock, Award,
-  Mail, Linkedin, Instagram, Facebook, MessageCircle, Sparkles
+  Mail, LinkedIn, Instagram, Facebook, MessageCircle, Sparkles
 } from 'lucide-react';
 import { CONFIG } from './config';
 import { tracks, trackFilters, services, projects, partners } from './data';
