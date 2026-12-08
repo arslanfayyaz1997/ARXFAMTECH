@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState, FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import {
@@ -6,7 +5,9 @@ import {
   Mail, Linkedin, Instagram, Facebook, MessageCircle, Sparkles
 } from 'lucide-react';
 import { CONFIG } from './config';
-import { tracks, trackFilters, services, steps, projects, partners } from './data';
+import { tracks, trackFilters, services, projects, partners } from './data';
+
+/* ================= CONFIGURATION ================= */
 
 const nav = [
   ['Home', 'home'],
@@ -17,7 +18,7 @@ const nav = [
   ['About Us', 'founder']
 ];
 
-const field = 'mt-2 w-full rounded-xl border border-[#D7E3D8] bg-white px-4 py-3 text-sm text-[#183B22] outline-none transition placeholder:text-slate-400 focus:border-[#355E3B] focus:ring-4 focus:ring-[#355E3B]/10';
+const field = 'mt-2 w-full border border-[#D7E3D8] bg-white px-4 py-3 text-sm text-[#183B22] outline-none transition placeholder:text-slate-400 focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/15';
 const labelClass = 'block text-sm font-semibold text-[#24452A]';
 
 /* ================= LOGO ================= */
@@ -54,50 +55,60 @@ function Header() {
   const [active, setActive] = useState('home');
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      entries => entries.forEach(entry => {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
         if (entry.isIntersecting) setActive(entry.target.id);
-      }),
-      { rootMargin: '-40% 0px -50% 0px' }
-    );
+      });
+    }, { rootMargin: '-40% 0px -50% 0px' });
 
     nav.forEach(([, id]) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
+      const element = document.getElementById(id);
+      if (element) observer.observe(element);
     });
 
     return () => observer.disconnect();
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-[#355E3B]/10 bg-white shadow-sm">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-[#355E3B]/15 bg-white shadow-sm">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
           {nav.map(([label, id]) => (
             <a key={id} href={`#${id}`}
-              className={`relative px-3 py-2 text-sm font-semibold transition ${active === id ? 'text-[#355E3B]' : 'text-slate-600 hover:text-[#355E3B]'}`}>
+              className={`relative px-3 py-2 text-sm font-semibold transition ${
+                active === id ? 'text-[#355E3B]' : 'text-slate-600 hover:text-[#355E3B]'
+              }`}>
               {label}
               {active === id && (
-                <motion.span layoutId="ind" className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded bg-[#355E3B]" />
+                <motion.span layoutId="nav-indicator"
+                  className="absolute inset-x-3 -bottom-0.5 h-0.5 bg-[#355E3B]" />
               )}
             </a>
           ))}
-          <a href="#portal" className="ml-3 rounded-lg bg-[#355E3B] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-[#24452A]">
+          <a href="#portal"
+            className="ml-3 bg-[#355E3B] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#24452A]">
             Internship Portal
           </a>
         </nav>
-        <button className="text-[#355E3B] lg:hidden" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+
+        <button className="text-[#355E3B] lg:hidden"
+          aria-label="Toggle menu" aria-expanded={open}
+          onClick={() => setOpen(!open)}>
           {open ? <X size={25} /> : <Menu size={25} />}
         </button>
       </div>
+
       <AnimatePresence>
         {open && (
-          <motion.nav initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+          <motion.nav initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden border-t border-[#355E3B]/10 bg-white px-5 pb-4 lg:hidden">
             {[...nav, ['Internship Portal', 'portal']].map(([label, id]) => (
-              <a key={id} onClick={() => setOpen(false)} href={`#${id}`}
-                className="block rounded-lg px-3 py-3 font-semibold text-[#355E3B] hover:bg-[#F1F6F0]">
+              <a key={id} href={`#${id}`} onClick={() => setOpen(false)}
+                className="block px-3 py-3 font-semibold text-[#355E3B] hover:bg-[#F1F6F0]">
                 {label}
               </a>
             ))}
@@ -108,44 +119,53 @@ function Header() {
   );
 }
 
-/* ================= ANNOUNCEMENT TICKER ================= */
+/* ================= VERTICAL HERO ALERT ================= */
 
-function AnnouncementTicker() {
-  const item = (
-    <span className="mx-8 inline-flex shrink-0 items-center gap-3 whitespace-nowrap">
-      <span className="rounded-full bg-[#355E3B] px-3 py-1 text-[10px] font-extrabold tracking-widest text-white">NEW</span>
-      <span className="font-display text-sm font-extrabold tracking-wide text-[#355E3B] sm:text-base">
-        ARSFAMTECH IS HIRING ITS NEW BATCH
-      </span>
-      <span className="font-extrabold text-[#355E3B]">APPLY NOW →</span>
-      <span className="text-[#355E3B]/50">✦</span>
-    </span>
-  );
+function VerticalAlert() {
+  const message = 'ALERT · ARSFAMTECH IS HIRING ITS NEW BATCH · APPLY NOW ·';
 
   return (
-    <div className="w-full overflow-hidden border-y border-[#355E3B]/10 bg-[#EAF2E8] py-3">
+    <a href="#apply"
+      aria-label="ARSFAMTECH is hiring its new batch. Apply now."
+      className="absolute right-0 top-1/2 z-30 flex h-64 w-[34px] -translate-y-1/2 flex-col overflow-hidden border-y border-l border-white/25 bg-[#355E3B] text-white shadow-lg">
       <style>{`
-        @keyframes announcement-scroll {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
+        @keyframes vertical-alert-scroll {
+          from { transform: translateY(0); }
+          to { transform: translateY(-50%); }
         }
-        .announcement-track {
+        .vertical-alert-track {
           display: flex;
-          width: max-content;
-          animation: announcement-scroll 28s linear infinite;
+          flex-direction: column;
+          animation: vertical-alert-scroll 15s linear infinite;
         }
-        .announcement-track:hover { animation-play-state: paused; }
+        .vertical-alert-track:hover {
+          animation-play-state: paused;
+        }
         @media (prefers-reduced-motion: reduce) {
-          .announcement-track { animation: none; }
+          .vertical-alert-track { animation: none; }
         }
       `}</style>
-      <a href="#apply" aria-label="Apply now for ARSFAMTECH internship" className="block">
-        <div className="announcement-track">
-          <div className="flex shrink-0">{item}{item}{item}{item}</div>
-          <div className="flex shrink-0" aria-hidden="true">{item}{item}{item}{item}</div>
+
+      <div className="shrink-0 bg-[#24452A] py-2 text-center text-[9px] font-black tracking-widest">
+        ALERT
+      </div>
+
+      <div className="flex-1 overflow-hidden">
+        <div className="vertical-alert-track">
+          {[0, 1, 2, 3].map(item => (
+            <span key={item}
+              aria-hidden={item > 1}
+              className="flex h-32 shrink-0 items-center justify-center py-2 text-[10px] font-bold tracking-widest"
+              style={{
+                writingMode: 'vertical-rl',
+                transform: 'rotate(180deg)'
+              }}>
+              {message}
+            </span>
+          ))}
         </div>
-      </a>
-    </div>
+      </div>
+    </a>
   );
 }
 
@@ -160,12 +180,11 @@ function StatCard({ value, label, index, color }: {
 
   useEffect(() => {
     if (!visible) return;
-    const duration = 1900;
     const start = performance.now();
     let frame = 0;
 
     const update = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
+      const progress = Math.min(1, (now - start) / 1800);
       setCount(Math.round(value * (1 - Math.pow(1 - progress, 3))));
       if (progress < 1) frame = requestAnimationFrame(update);
     };
@@ -175,14 +194,19 @@ function StatCard({ value, label, index, color }: {
   }, [visible, value]);
 
   return (
-    <motion.div ref={ref} initial={{ opacity: 0, y: 22, scale: 0.96 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true }}
-      transition={{ delay: index * 0.16, duration: 0.65 }}
-      className="border-b border-white/20 pb-5 last:border-b-0 last:pb-0">
-      <p className="font-display text-5xl font-black leading-none tracking-tight sm:text-6xl md:text-6xl xl:text-7xl" style={{ color }}>
+    <motion.div ref={ref}
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ delay: index * 0.15 }}
+      className="border-b border-white/20 pb-5 last:border-0">
+      <p className="font-display text-5xl font-black leading-none sm:text-6xl md:text-7xl"
+        style={{ color }}>
         {count.toLocaleString('en-US')}+
       </p>
-      <p className="mt-2 text-xs font-bold uppercase tracking-[0.17em] text-white/85 md:text-sm">{label}</p>
+      <p className="mt-2 text-xs font-bold uppercase tracking-[0.17em] text-white/85 md:text-sm">
+        {label}
+      </p>
     </motion.div>
   );
 }
@@ -191,53 +215,93 @@ function StatCard({ value, label, index, color }: {
 
 function Hero() {
   return (
-    <section id="home" className="relative isolate flex min-h-[100svh] items-center overflow-hidden bg-transparent px-5 pb-8 pt-24 text-white sm:pt-28 md:pt-28 md:pb-10">
+    <section id="home"
+      className="relative isolate flex min-h-[100svh] items-center overflow-hidden px-5 pb-10 pt-28 text-white">
+
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10"
-        style={{ background: 'radial-gradient(ellipse at 15% 20%, rgba(220,233,220,0.16), transparent 45%), radial-gradient(ellipse at 85% 75%, rgba(36,69,42,0.12), transparent 50%)' }} />
+        style={{
+          background: `
+            radial-gradient(ellipse at 15% 20%, rgba(220,233,220,0.16), transparent 45%),
+            radial-gradient(ellipse at 85% 75%, rgba(36,69,42,0.25), transparent 50%)
+          `
+        }} />
+
       <div className="pointer-events-none absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-[#9DBA9E]/15 blur-[100px]" />
       <div className="pointer-events-none absolute -bottom-40 -left-32 -z-10 h-96 w-96 rounded-full bg-[#789879]/20 blur-[100px]" />
 
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] md:gap-14">
+      <VerticalAlert />
+
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 pr-8 md:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] md:gap-14 md:pr-10">
+
         <div className="max-w-4xl">
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
-            className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-bold tracking-[0.15em] text-[#DCE9DC] backdrop-blur">
-            <Sparkles size={15} /> GLOBAL INTERNSHIP & TECHNOLOGY PLATFORM
+          <motion.div initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="mb-5 inline-flex items-center gap-2 border border-white/25 bg-white/10 px-4 py-2 text-[10px] font-bold tracking-[0.15em] text-[#DCE9DC] backdrop-blur">
+            <Sparkles size={15} />
+            GLOBAL INTERNSHIP & TECHNOLOGY PLATFORM
           </motion.div>
 
-          <motion.p initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-            className="mb-2 font-display text-xs font-extrabold uppercase tracking-[0.25em] text-[#BDD2BE] md:text-base">
-            LEARN · BUILD · GROW
+          <motion.p initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="mb-3 font-display text-xs font-extrabold uppercase tracking-[0.25em] text-[#BDD2BE] md:text-base">
+            LEARN · BUILD · INNOVATE
           </motion.p>
 
-          <motion.h1 initial={{ opacity: 0, y: 25 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8 }}
-            className="font-display text-4xl font-extrabold leading-[1.06] tracking-tight sm:text-5xl md:text-6xl xl:text-7xl">
-            Build Skills.<br /><span className="text-[#DCE9DC]">Gain Experience.</span><br />Shape Your Future.
+          <motion.h1 initial={{ opacity: 0, y: 25 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, duration: 0.8 }}
+            className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl md:text-6xl xl:text-7xl">
+            Build Skills.<br />
+            <span className="text-[#DCE9DC]">Gain Experience.</span><br />
+            Shape Your Future.
           </motion.h1>
 
-          <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}
-            className="mt-4 max-w-xl text-sm leading-6 text-white/75 md:mt-5 md:text-base md:leading-7">
-            ARSFAMTECH is a global internship and technology learning platform designed to help students and aspiring professionals gain practical experience. Explore remote internship programs, work on real-world projects, strengthen in-demand technical skills, and build a portfolio that supports your career journey.
+          <motion.p initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35 }}
+            className="mt-5 max-w-xl text-sm leading-7 text-white/80 md:text-base">
+            ARSFAMTECH is a technology and internship platform helping students and aspiring professionals develop practical skills through remote internships, real-world projects, and industry-focused learning. Build your portfolio, explore emerging technologies, and take the next step toward your career.
           </motion.p>
 
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="mt-5 flex flex-wrap gap-3 md:mt-6">
-            <a href="#internships" className="inline-flex items-center gap-3 rounded-xl border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur transition hover:-translate-y-1 hover:bg-white/20">
-              Explore Internships <ChevronRight size={17} />
+          <motion.div initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="mt-7 flex flex-wrap gap-3">
+
+            <a href="#services"
+              className="inline-flex items-center gap-3 border border-white/35 bg-white px-6 py-3.5 text-sm font-bold text-[#355E3B] transition hover:-translate-y-1 hover:bg-[#DCE9DC]">
+              Explore Programs <ChevronRight size={17} />
+            </a>
+
+            <a href="#apply"
+              className="inline-flex items-center gap-3 border border-white/50 bg-transparent px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-1 hover:bg-white/15">
+              Apply for Internship <ChevronRight size={17} />
             </a>
           </motion.div>
         </div>
 
-        <motion.aside initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35, duration: 0.75 }}
-          className="w-full max-w-sm justify-self-start md:justify-self-end" aria-label="ARSFAMTECH highlights">
-          <p className="mb-5 text-xs font-extrabold tracking-[0.22em] text-[#BDD2BE]">OUR IMPACT</p>
-          <div className="space-y-5">
+        <motion.aside initial={{ opacity: 0, x: 28 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.35, duration: 0.75 }}
+          className="w-full max-w-sm justify-self-start md:justify-self-end"
+          aria-label="ARSFAMTECH highlights">
+
+          <p className="mb-6 text-xs font-extrabold tracking-[0.22em] text-[#BDD2BE]">
+            OUR IMPACT
+          </p>
+
+          <div className="space-y-6">
             <StatCard value={300} label="Interns Mentored" index={0} color="#FDE68A" />
             <StatCard value={tracks.length} label="Internship Tracks" index={1} color="#93C5FD" />
             <StatCard value={services.length} label="Digital Services" index={2} color="#F9A8D4" />
           </div>
         </motion.aside>
 
-        <div className="col-span-full mt-0 flex items-center gap-3 text-[10px] font-semibold tracking-wide text-white/50 md:text-xs">
-          <span className="h-px w-10 bg-white/40" /> PRACTICAL LEARNING · REAL PROJECTS · CAREER GROWTH
+        <div className="col-span-full flex items-center gap-3 text-[10px] font-semibold tracking-wide text-white/60 md:text-xs">
+          <span className="h-px w-10 bg-white/50" />
+          PRACTICAL LEARNING · REAL PROJECTS · CAREER GROWTH
         </div>
       </div>
     </section>
@@ -262,54 +326,72 @@ function Internships() {
     'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=900&q=80',
     'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=900&q=80',
     'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1535378620166-273708d44e4c?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=900&q=85'
+    'https://images.unsplash.com/photo-1535378620166-273708d44e4c?auto=format&fit=crop&w=900&q=80'
   ];
 
   return (
-    <section id="internships" className="mx-auto max-w-7xl px-5 py-16 md:py-20">
+    <section id="internships" className="mx-auto max-w-7xl px-5 py-20">
       <div className="max-w-2xl">
-        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">Find Your Direction · Build Your Future</p>
-        <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white md:text-5xl">Explore Our Internship Programs</h2>
-        <h3 className="mt-4 font-display text-lg font-bold tracking-tight text-white md:text-2xl">Choose Your Learning Path</h3>
-        <p className="mt-2 text-sm leading-7 text-white/85 md:text-base md:leading-8">
+        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">
+          Find Your Direction · Build Your Future
+        </p>
+        <h2 className="mt-2 font-display text-3xl font-extrabold text-white md:text-5xl">
+          Explore Our Internship Programs
+        </h2>
+        <h3 className="mt-4 font-display text-lg font-bold text-white md:text-2xl">
+          Choose Your Learning Path
+        </h3>
+        <p className="mt-2 text-sm leading-7 text-white/85 md:text-base">
           Choose a program that matches your ambition. Develop in-demand skills, gain hands-on experience through practical projects, and create work you can confidently showcase in your professional portfolio.
         </p>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter tracks">
+      <div className="mt-7 flex flex-wrap gap-2">
         {trackFilters.map(item => (
-          <button key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}
-            className={`rounded-lg px-4 py-2 text-xs font-bold ring-1 ring-leaf-200 transition ${filter === item ? 'bg-leaf-900 text-white' : 'bg-white text-leaf-900 hover:bg-leaf-100'}`}>
+          <button key={item} aria-pressed={filter === item}
+            onClick={() => setFilter(item)}
+            className={`border px-4 py-2 text-xs font-bold transition ${
+              filter === item
+                ? 'border-white bg-white text-[#355E3B]'
+                : 'border-white/30 bg-white/10 text-white hover:bg-white/20'
+            }`}>
             {item}
           </button>
         ))}
       </div>
 
-      <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {list.map(track => {
           const originalIndex = tracks.findIndex(item => item.n === track.n);
           return (
-            <motion.article layout key={track.n} initial={{ opacity: 0, y: 15 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-              className="group overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-leaf-200 transition hover:-translate-y-1 hover:shadow-xl">
-              <div className="relative h-44 overflow-hidden bg-leaf-100">
-                <img src={photos[originalIndex % photos.length]} alt={`${track.n} internship`} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
+            <motion.article layout key={track.n}
+              initial={{ opacity: 0, y: 15 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="group overflow-hidden border border-white/20 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+
+              <div className="relative h-44 overflow-hidden bg-[#EAF2E8]">
+                <img src={photos[originalIndex % photos.length]}
+                  alt={`${track.n} internship`} loading="lazy"
+                  className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
-                <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-bold text-leaf-900">
-                  <BadgeCheck size={13} className="text-leaf-600" /> Verified Internship
+                <span className="absolute left-3 top-3 inline-flex items-center gap-1 bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#355E3B]">
+                  <BadgeCheck size={13} /> Verified Internship
                 </span>
               </div>
+
               <div className="p-5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-leaf-700">{track.c}</p>
-                <h3 className="mt-1 min-h-12 font-display text-lg font-bold leading-snug">{track.n}</h3>
-                <p className="mt-2 min-h-12 text-sm leading-5 text-leaf-900/70">{track.d}</p>
-                <div className="mt-4 space-y-2 border-t border-leaf-100 pt-3 text-xs text-leaf-900/75">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#527653]">{track.c}</p>
+                <h3 className="mt-1 min-h-12 font-display text-lg font-bold leading-snug text-[#24452A]">{track.n}</h3>
+                <p className="mt-2 min-h-12 text-sm leading-5 text-slate-600">{track.d}</p>
+
+                <div className="mt-4 space-y-2 border-t border-[#EAF2E8] pt-3 text-xs text-slate-600">
                   <p className="flex items-center gap-2"><Clock size={14} /> Practical project-based learning</p>
                   <p className="flex items-center gap-2"><Award size={14} /> Certificate + Letter of Recommendation*</p>
                 </div>
-                <a href="#apply" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-leaf-800 px-4 py-2.5 text-sm font-bold text-leaf-900 transition hover:bg-leaf-900 hover:text-white">
+
+                <a href="#apply"
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 border border-[#355E3B] px-4 py-2.5 text-sm font-bold text-[#355E3B] transition hover:bg-[#355E3B] hover:text-white">
                   Apply Now <ChevronRight size={16} />
                 </a>
               </div>
@@ -317,7 +399,9 @@ function Internships() {
           );
         })}
       </div>
-      <p className="mt-8 text-center text-xs text-white/70">*Certificates and recognition are subject to successful completion and program requirements.</p>
+      <p className="mt-8 text-center text-xs text-white/70">
+        *Certificates and recognition are subject to successful completion and program requirements.
+      </p>
     </section>
   );
 }
@@ -370,10 +454,12 @@ function Apply() {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
+
     if (!stepValid()) {
-      setMessage('Please complete all required fields before submitting your application.');
+      setMessage('Please complete all required fields before submitting.');
       return;
     }
+
     if (!CONFIG.applyEndpoint) {
       setMessage('The application form is ready, but submissions are not connected yet. Please connect the form endpoint in config.ts before publishing.');
       return;
@@ -381,6 +467,7 @@ function Apply() {
 
     setBusy(true);
     setMessage('');
+
     try {
       const response = await fetch(CONFIG.applyEndpoint, {
         method: 'POST',
@@ -391,12 +478,14 @@ function Apply() {
           internshipDuration: '2 weeks'
         })
       });
+
       if (!response.ok) throw new Error('Submission failed');
+
       setMessage('Your application has been submitted successfully. Thank you for applying!');
       setData(initialApplication);
       setStep(0);
     } catch {
-      setMessage('We could not submit your application right now. Please try again in a moment.');
+      setMessage('We could not submit your application right now. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -407,63 +496,85 @@ function Apply() {
   return (
     <section id="apply" className="bg-transparent px-5 py-20 md:py-24">
       <div className="mx-auto max-w-4xl">
+
         <div className="mx-auto mb-9 max-w-2xl text-center">
-          <span className="inline-flex items-center rounded-full border border-white/30 bg-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white">
+          <span className="inline-flex border border-white/30 bg-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white">
             Your next step starts here
           </span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-white md:text-5xl">Apply for an Internship</h2>
+          <h2 className="mt-4 font-display text-3xl font-extrabold text-white md:text-5xl">
+            Apply for an Internship
+          </h2>
           <p className="mt-4 text-sm leading-7 text-white/85 md:text-base">
             Take the first step towards practical experience. Complete your application accurately. Our team will review your details and contact shortlisted applicants.
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-3xl border border-white/80 bg-white/95 shadow-[0_24px_80px_rgba(24,59,34,0.14)]">
+        <div className="overflow-hidden border border-white/80 bg-white shadow-[0_24px_80px_rgba(24,59,34,0.14)]">
+
           <div className="bg-gradient-to-r from-[#24452A] via-[#355E3B] to-[#527653] px-6 py-7 text-white md:px-9">
             <p className="text-xs font-bold uppercase tracking-[.2em] text-white/75">ARSFAMTECH</p>
             <h3 className="mt-2 font-display text-xl font-extrabold md:text-2xl">Internship Program 2027</h3>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-white/85">
-              Welcome to ARSFAMTECH. Gain practical experience, develop in-demand technical skills, work on guided projects and build your professional portfolio through a remote internship.
+              Gain practical experience, develop in-demand technical skills, work on guided projects and build your professional portfolio through a remote internship.
             </p>
+
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-white/15 px-3 py-1">2 Weeks</span>
-              <span className="rounded-full bg-white/15 px-3 py-1">Remote</span>
-              <span className="rounded-full bg-white/15 px-3 py-1">Practical Learning</span>
+              <span className="border border-white/25 bg-white/15 px-3 py-1">2 Weeks</span>
+              <span className="border border-white/25 bg-white/15 px-3 py-1">Remote</span>
+              <span className="border border-white/25 bg-white/15 px-3 py-1">Practical Learning</span>
             </div>
+
             <div className="mt-6 flex items-center gap-2">
               {formSteps.map((item, index) => (
-                <div key={item} className={`h-1.5 flex-1 rounded-full ${index <= step ? 'bg-white' : 'bg-white/25'}`} />
+                <div key={item} className={`h-1.5 flex-1 ${index <= step ? 'bg-white' : 'bg-white/25'}`} />
               ))}
             </div>
-            <div className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-white/80">
+
+            <div className="mt-3 flex justify-between gap-3 text-xs font-semibold text-white/80">
               <span>Section {step + 1} of 5 · {formSteps[step]}</span>
               <span>{Math.round(((step + 1) / 5) * 100)}% complete</span>
             </div>
           </div>
 
           <form onSubmit={onSubmit} className="p-6 md:p-9">
+
             {step === 0 && (
               <div>
                 <h4 className="font-display text-xl font-extrabold text-[#183B22]">Welcome to ARSFAMTECH!</h4>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Start your professional journey with practical learning and guided technical projects. Build confidence, strengthen your skills and create work you can showcase in your portfolio.
+                  Start your professional journey with practical learning and guided technical projects.
                 </p>
+
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl bg-[#F4F8F4] p-4">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">Program Details</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-700">Duration: <strong>2 Weeks</strong><br />Mode: <strong>100% Remote</strong><br />Type: <strong>Unpaid Internship</strong></p>
+                  <div className="bg-[#F4F8F4] p-4">
+                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">Program Details</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">
+                      Duration: <strong>2 Weeks</strong><br />
+                      Mode: <strong>100% Remote</strong><br />
+                      Type: <strong>Unpaid Internship</strong>
+                    </p>
                   </div>
-                  <div className="rounded-xl bg-[#F4F8F4] p-4">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">What You Will Gain</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-700">Practical project experience<br />Technical skill development<br />Portfolio development<br />Professional collaboration</p>
+                  <div className="bg-[#F4F8F4] p-4">
+                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">What You Will Gain</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">
+                      Practical project experience<br />
+                      Technical skill development<br />
+                      Portfolio development<br />
+                      Professional collaboration
+                    </p>
                   </div>
-                  <div className="rounded-xl bg-[#F4F8F4] p-4 sm:col-span-2">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">Completion & Recognition</p>
+                  <div className="bg-[#F4F8F4] p-4 sm:col-span-2">
+                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">Completion & Recognition</p>
                     <p className="mt-2 text-sm leading-6 text-slate-700">
                       Successfully completing the internship and fulfilling program requirements makes you eligible for an official Internship Completion Certificate. A Letter of Recommendation and Top Performer recognition may also be awarded according to performance and eligibility.
                     </p>
                   </div>
                 </div>
-                <p className="mt-5 text-sm font-semibold text-[#355E3B]">Please provide accurate information. Our team will review applications and contact selected candidates.</p>
+
+                <p className="mt-5 text-sm font-semibold text-[#355E3B]">
+                  Please provide accurate information. Our team will review applications and contact selected candidates.
+                </p>
+
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
                   <label className={labelClass}>Full Name (As per Certificate) *
                     <input className={field} value={data.fullName} onChange={e => update('fullName', e.target.value)} placeholder="Enter your full name" required />
@@ -490,7 +601,9 @@ function Apply() {
             {step === 1 && (
               <div>
                 <h4 className="font-display text-xl font-extrabold text-[#183B22]">Education Details</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Please provide your educational information, including your qualification, institute, and current status.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Please provide your educational information.
+                </p>
                 <div className="mt-6 grid gap-5">
                   <label className={labelClass}>Highest Qualification *
                     <select className={field} value={data.qualification} onChange={e => update('qualification', e.target.value)} required>
@@ -503,7 +616,8 @@ function Apply() {
                   </label>
                   <label className={labelClass}>Current Status *
                     <select className={field} value={data.status} onChange={e => update('status', e.target.value)} required>
-                      <option value="">Select current status</option><option>Student</option><option>Graduate</option><option>Other</option>
+                      <option value="">Select current status</option>
+                      <option>Student</option><option>Graduate</option><option>Other</option>
                     </select>
                   </label>
                 </div>
@@ -513,18 +627,21 @@ function Apply() {
             {step === 2 && (
               <div>
                 <h4 className="font-display text-xl font-extrabold text-[#183B22]">Internship Selection</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Choose the program that best matches your interests, skills, and career goals.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Choose the program that best matches your interests and career goals.
+                </p>
                 <div className="mt-6 grid gap-5">
                   <label className={labelClass}>Select Your Internship Program *
                     <select className={field} value={data.program} onChange={e => update('program', e.target.value)} required>
                       {tracks.map(track => <option key={track.n} value={track.n}>{track.n}</option>)}
                     </select>
                   </label>
-                  <div className="rounded-2xl border border-[#D7E3D8] bg-[#F4F8F4] p-5">
+                  <div className="border border-[#D7E3D8] bg-[#F4F8F4] p-5">
                     <p className="text-sm font-bold text-[#24452A]">Internship Duration *</p>
                     <p className="mt-1 text-sm text-slate-600">All internship programs have a fixed duration of two weeks.</p>
                     <label className="mt-4 flex items-center gap-3 text-sm font-semibold text-[#24452A]">
-                      <input type="radio" checked={data.duration === '2 weeks'} onChange={() => update('duration', '2 weeks')} /> 2 weeks
+                      <input type="radio" checked={data.duration === '2 weeks'} onChange={() => update('duration', '2 weeks')} />
+                      2 weeks
                     </label>
                   </div>
                 </div>
@@ -534,12 +651,12 @@ function Apply() {
             {step === 3 && (
               <div>
                 <h4 className="font-display text-xl font-extrabold text-[#183B22]">Internship Fee & Certification Policy</h4>
-                <div className="mt-5 rounded-2xl border border-[#D7E3D8] bg-[#F4F8F4] p-5 text-sm leading-7 text-slate-700">
+                <div className="mt-5 border border-[#D7E3D8] bg-[#F4F8F4] p-5 text-sm leading-7 text-slate-700">
                   <p>ARSFAMTECH follows a completion-based certification process. Participants are required to clear the applicable internship fee after successfully completing their internship.</p>
                   <p className="mt-3">Eligible participants will receive their Internship Completion Certificate after successful completion of assigned tasks and fulfillment of certification requirements.</p>
                   <p className="mt-3">Letters of Recommendation and additional recognition are subject to program eligibility and performance.</p>
                 </div>
-                <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-[#D7E3D8] p-4 text-sm font-semibold leading-6 text-[#24452A]">
+                <label className="mt-6 flex cursor-pointer items-start gap-3 border border-[#D7E3D8] p-4 text-sm font-semibold leading-6 text-[#24452A]">
                   <input className="mt-1 h-4 w-4 accent-[#355E3B]" type="checkbox" checked={data.feeAgreement} onChange={e => update('feeAgreement', e.target.checked)} />
                   I understand and agree that the applicable internship fee must be cleared after successful completion to receive eligible certification documents. *
                 </label>
@@ -549,12 +666,14 @@ function Apply() {
             {step === 4 && (
               <div>
                 <h4 className="font-display text-xl font-extrabold text-[#183B22]">Additional Information</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">A few final details will help us understand your resources and how you found our program.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  A few final details will help us understand your resources and how you found our program.
+                </p>
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <label className={labelClass}>GitHub Profile Link (If Available)
+                  <label className={labelClass}>GitHub Profile Link
                     <input className={field} type="url" value={data.github} onChange={e => update('github', e.target.value)} placeholder="https://github.com/username" />
                   </label>
-                  <label className={labelClass}>LinkedIn Profile Link (If Available)
+                  <label className={labelClass}>LinkedIn Profile Link
                     <input className={field} type="url" value={data.linkedin} onChange={e => update('linkedin', e.target.value)} placeholder="https://linkedin.com/in/username" />
                   </label>
                   <label className={labelClass}>Do you have access to a laptop or computer? *
@@ -564,7 +683,8 @@ function Apply() {
                   </label>
                   <label className={labelClass}>How did you hear about ARSFAMTECH? *
                     <select className={field} value={data.source} onChange={e => update('source', e.target.value)} required>
-                      <option value="">Select a source</option><option>Facebook</option><option>Instagram</option><option>LinkedIn</option><option>WhatsApp</option><option>Friend / Referral</option>
+                      <option value="">Select a source</option>
+                      <option>Facebook</option><option>Instagram</option><option>LinkedIn</option><option>WhatsApp</option><option>Friend / Referral</option>
                     </select>
                   </label>
                   <label className={`${labelClass} sm:col-span-2`}>Any Questions or Concerns?
@@ -574,23 +694,36 @@ function Apply() {
               </div>
             )}
 
-            {message && <p role="status" className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{message}</p>}
+            {message && (
+              <p role="status" className="mt-5 border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+                {message}
+              </p>
+            )}
+
             <div className="mt-8 flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <button type="button" onClick={() => { setMessage(''); setStep(current => Math.max(0, current - 1)); }} disabled={step === 0}
-                className="rounded-xl border border-[#D7E3D8] px-6 py-3 text-sm font-bold text-[#355E3B] transition hover:bg-[#F4F8F4] disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button"
+                onClick={() => { setMessage(''); setStep(current => Math.max(0, current - 1)); }}
+                disabled={step === 0}
+                className="border border-[#D7E3D8] px-6 py-3 text-sm font-bold text-[#355E3B] transition hover:bg-[#F4F8F4] disabled:cursor-not-allowed disabled:opacity-40">
                 Back
               </button>
+
               {step < 4 ? (
-                <button type="button" onClick={next} className="rounded-xl bg-[#355E3B] px-7 py-3 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#24452A]">
+                <button type="button" onClick={next}
+                  className="bg-[#355E3B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#24452A]">
                   Next Section <ChevronRight className="ml-2 inline" size={16} />
                 </button>
               ) : (
-                <button type="submit" disabled={busy} className="rounded-xl bg-[#355E3B] px-7 py-3 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#24452A] disabled:opacity-60">
+                <button type="submit" disabled={busy}
+                  className="bg-[#355E3B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#24452A] disabled:opacity-60">
                   {busy ? 'Submitting...' : 'Submit Application'}
                 </button>
               )}
             </div>
-            <p className="mt-5 text-center text-xs leading-5 text-slate-500">By submitting this form, you confirm that the information provided is accurate and complete.</p>
+
+            <p className="mt-5 text-center text-xs leading-5 text-slate-500">
+              By submitting this form, you confirm that the information provided is accurate and complete.
+            </p>
           </form>
         </div>
       </div>
@@ -613,7 +746,7 @@ function Services() {
   return (
     <section id="services" className="mx-auto max-w-7xl px-5 py-24">
       <div className="max-w-3xl">
-        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/70">What We Do</p>
+        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">What We Do</p>
         <h2 className="mt-2 font-display text-4xl font-extrabold text-white md:text-5xl">Ideas Into Digital Reality</h2>
         <p className="mt-3 text-sm leading-7 text-white/90 md:text-base">
           From software and websites to creative branding and AI-powered solutions, we build digital experiences that help businesses grow.
@@ -623,26 +756,33 @@ function Services() {
 
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {services.map(([name, description], index) => (
-          <motion.article key={name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-            className="group overflow-hidden rounded-3xl border border-white/20 bg-white shadow-xl transition hover:-translate-y-2">
+          <motion.article key={name}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="group overflow-hidden border border-white/20 bg-white shadow-xl transition hover:-translate-y-2">
             <div className="h-52 overflow-hidden">
-              <img src={serviceImages[index % serviceImages.length]} alt={name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
+              <img src={serviceImages[index % serviceImages.length]} alt={name} loading="lazy"
+                className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
             </div>
             <div className="p-6">
               <h3 className="font-display text-xl font-extrabold text-[#24452A]">{name}</h3>
               <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
-              <div className="mt-5 h-1 w-12 rounded-full bg-[#355E3B] transition-all group-hover:w-20" />
+              <div className="mt-5 h-1 w-12 bg-[#355E3B] transition-all group-hover:w-20" />
             </div>
           </motion.article>
         ))}
       </div>
 
-      <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#24452A] p-8 text-white">
+      <div className="mt-12 flex flex-wrap items-center justify-between gap-4 bg-[#24452A] p-8 text-white">
         <div>
           <h3 className="font-display text-2xl font-bold">Have an idea or need a digital solution?</h3>
           <p className="mt-2 text-sm text-white/75">Let's turn your vision into something meaningful.</p>
         </div>
-        <a href={`mailto:${CONFIG.email}`} className="rounded-xl bg-white px-6 py-3 font-bold text-[#355E3B] transition hover:bg-[#EAF2E8]">Contact Us</a>
+        <a href={`mailto:${CONFIG.email}`}
+          className="bg-white px-6 py-3 font-bold text-[#355E3B] transition hover:bg-[#EAF2E8]">
+          Contact Us
+        </a>
       </div>
     </section>
   );
@@ -652,47 +792,17 @@ function Services() {
 
 function Courses() {
   const courses = [
-    {
-      name: 'Artificial Intelligence & Generative AI',
-      duration: '6 Weeks',
-      level: 'Beginner',
-      prerequisite: 'Basic computer knowledge',
-      image: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=900&q=85'
-    },
-    {
-      name: 'Full Stack Web Development',
-      duration: '8 Weeks',
-      level: 'Beginner to Intermediate',
-      prerequisite: 'Basic HTML knowledge',
-      image: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=85'
-    },
-    {
-      name: 'Python Programming & Automation',
-      duration: '6 Weeks',
-      level: 'Beginner',
-      prerequisite: 'No prior experience required',
-      image: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=900&q=85'
-    },
-    {
-      name: 'UI/UX Design & Prototyping',
-      duration: '5 Weeks',
-      level: 'Beginner',
-      prerequisite: 'Basic computer knowledge',
-      image: 'https://images.unsplash.com/photo-1586717791821-3f44a563fa4c?auto=format&fit=crop&w=900&q=85'
-    },
-    {
-      name: 'Cloud Computing & DevOps',
-      duration: '8 Weeks',
-      level: 'Intermediate',
-      prerequisite: 'Basic networking knowledge',
-      image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=85'
-    }
+    { name: 'Artificial Intelligence & Generative AI', duration: '6 Weeks', level: 'Beginner', prerequisite: 'Basic computer knowledge', image: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=900&q=85' },
+    { name: 'Full Stack Web Development', duration: '8 Weeks', level: 'Beginner to Intermediate', prerequisite: 'Basic HTML knowledge', image: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=85' },
+    { name: 'Python Programming & Automation', duration: '6 Weeks', level: 'Beginner', prerequisite: 'No prior experience required', image: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=900&q=85' },
+    { name: 'UI/UX Design & Prototyping', duration: '5 Weeks', level: 'Beginner', prerequisite: 'Basic computer knowledge', image: 'https://images.unsplash.com/photo-1586717791821-3f44a563fa4c?auto=format&fit=crop&w=900&q=85' },
+    { name: 'Cloud Computing & DevOps', duration: '8 Weeks', level: 'Intermediate', prerequisite: 'Basic networking knowledge', image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=85' }
   ];
 
   return (
     <section id="courses" className="mx-auto max-w-7xl px-5 py-20">
       <div className="max-w-3xl">
-        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/70">Learn New Skills</p>
+        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">Learn New Skills</p>
         <h2 className="mt-2 font-display text-4xl font-extrabold text-white md:text-5xl">Professional Courses</h2>
         <p className="mt-3 text-sm leading-7 text-white/90 md:text-base">
           Explore technology-focused learning paths designed to strengthen your knowledge, develop practical skills and prepare you for opportunities in the digital industry.
@@ -701,11 +811,16 @@ function Courses() {
 
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {courses.map((course, index) => (
-          <motion.article key={course.name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.08 }}
-            className="group overflow-hidden rounded-3xl bg-white shadow-xl transition hover:-translate-y-2">
+          <motion.article key={course.name}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: index * 0.08 }}
+            className="group overflow-hidden bg-white shadow-xl transition hover:-translate-y-2">
             <div className="relative h-48 overflow-hidden">
-              <img src={course.image} alt={course.name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
-              <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#355E3B]">Verified Course</span>
+              <img src={course.image} alt={course.name} loading="lazy"
+                className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
+              <span className="absolute left-4 top-4 bg-white px-3 py-1 text-xs font-bold text-[#355E3B]">Verified Course</span>
             </div>
             <div className="p-6">
               <h3 className="min-h-14 font-display text-lg font-extrabold text-[#24452A]">{course.name}</h3>
@@ -737,15 +852,21 @@ function How() {
   return (
     <section id="how" className="bg-transparent px-5 py-24">
       <div className="mx-auto max-w-5xl">
-        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/70">Your Learning Journey</p>
+        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">Your Learning Journey</p>
         <h2 className="mt-2 font-display text-4xl font-extrabold text-white md:text-5xl">How Your Internship Works</h2>
         <p className="mt-3 text-white/85">Your journey from application to achievement.</p>
 
         <ol className="relative mt-12 space-y-6 border-l-2 border-white/40 pl-8">
           {journey.map(([title, description], index) => (
-            <motion.li key={title} initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.08 }}
-              className="relative rounded-2xl border border-white/50 bg-white p-6 shadow-lg transition hover:-translate-y-1">
-              <span className="absolute -left-[3.15rem] top-6 grid h-9 w-9 place-items-center rounded-full bg-[#24452A] font-display text-sm font-bold text-white ring-4 ring-white/30">{index + 1}</span>
+            <motion.li key={title}
+              initial={{ opacity: 0, x: -20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: index * 0.08 }}
+              className="relative border border-white/50 bg-white p-6 shadow-lg transition hover:-translate-y-1">
+              <span className="absolute -left-[3.15rem] top-6 grid h-9 w-9 place-items-center bg-[#24452A] font-display text-sm font-bold text-white ring-4 ring-white/30">
+                {index + 1}
+              </span>
               <h3 className="font-display text-lg font-extrabold text-[#24452A]">{title}</h3>
               <p className="mt-2 text-sm leading-7 text-slate-600">{description}</p>
             </motion.li>
@@ -760,20 +881,25 @@ function How() {
 
 function Founder() {
   return (
-    <section id="founder" className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-24 md:grid-cols-[1fr_1.2fr]">
-      <div className="aspect-[4/5] rounded-[2rem] bg-gradient-to-br from-leaf-200 to-leaf-400 p-1">
-        <div className="grid h-full place-items-center rounded-[1.9rem] bg-white/60 text-center text-sm">
+    <section id="founder"
+      className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-24 md:grid-cols-[1fr_1.2fr]">
+      <div className="aspect-[4/5] bg-gradient-to-br from-[#BDD2BE] to-[#527653] p-1">
+        <div className="grid h-full place-items-center bg-white/80 text-center text-sm text-[#355E3B]">
           Founder photo<br />(add /public/founder.jpg)
         </div>
       </div>
-      <div>
-        <h2 className="font-display text-4xl font-extrabold">Meet the Founder</h2>
+
+      <div className="text-white">
+        <p className="text-xs font-bold uppercase tracking-widest text-white/70">Leadership</p>
+        <h2 className="mt-2 font-display text-4xl font-extrabold">Meet the Founder</h2>
         <p className="mt-4 text-2xl font-bold">Arslan Fayyaz</p>
-        <p className="text-leaf-700">Founder &amp; CEO, ARSFAMTECH · Founded 2026</p>
-        <p className="mt-4">
+        <p className="text-[#DCE9DC]">Founder &amp; CEO, ARSFAMTECH · Founded 2026</p>
+        <p className="mt-4 leading-7 text-white/85">
           ARSFAMTECH was founded by Arslan Fayyaz with a vision to make technology, practical learning, and digital opportunities more accessible. The platform brings together internships, professional learning, software development, creative services, and AI-powered innovation under one ecosystem.
         </p>
-        <a href={CONFIG.founderLinkedIn} className="btn btn-p mt-6"><Linkedin size={18} /> LinkedIn</a>
+        <a href={CONFIG.founderLinkedIn} className="mt-6 inline-flex items-center gap-2 border border-white/40 px-5 py-3 font-bold text-white transition hover:bg-white/15">
+          <Linkedin size={18} /> LinkedIn
+        </a>
       </div>
     </section>
   );
@@ -797,7 +923,7 @@ function Projects() {
   return (
     <section id="projects" className="bg-transparent px-5 py-24">
       <div className="mx-auto max-w-7xl">
-        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/70">Innovation in Action</p>
+        <p className="text-xs font-extrabold uppercase tracking-[.2em] text-white/75">Innovation in Action</p>
         <h2 className="mt-2 font-display text-4xl font-extrabold text-white md:text-5xl">Our Project Portfolio</h2>
         <p className="mt-3 text-xl font-bold text-white">{CONFIG.projectsCount} Projects & Digital Experiences</p>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-white/85">
@@ -806,8 +932,11 @@ function Projects() {
 
         <div className="mt-7 flex flex-wrap gap-2">
           {categories.map(category => (
-            <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}
-              className={`rounded-full px-4 py-2 text-sm font-bold ring-1 ring-white/30 transition ${filter === category ? 'bg-white text-[#355E3B]' : 'bg-white/10 text-white hover:bg-white/20'}`}>
+            <button key={category} aria-pressed={filter === category}
+              onClick={() => setFilter(category)}
+              className={`border border-white/30 px-4 py-2 text-sm font-bold transition ${
+                filter === category ? 'bg-white text-[#355E3B]' : 'bg-white/10 text-white hover:bg-white/20'
+              }`}>
               {category}
             </button>
           ))}
@@ -815,10 +944,14 @@ function Projects() {
 
         <div className="mt-9 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {projects.filter(p => filter === 'All' || p[1] === filter).map(([name, category, description, tech], index) => (
-            <motion.article key={name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-              className="group overflow-hidden rounded-3xl border border-white/20 bg-white shadow-xl transition hover:-translate-y-2">
+            <motion.article key={name}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="group overflow-hidden border border-white/20 bg-white shadow-xl transition hover:-translate-y-2">
               <div className="h-52 overflow-hidden">
-                <img src={projectImages[index % projectImages.length]} alt={name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
+                <img src={projectImages[index % projectImages.length]} alt={name} loading="lazy"
+                  className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
               </div>
               <div className="p-6">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#527653]">{category}</p>
@@ -826,7 +959,7 @@ function Projects() {
                 <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
                 <div className="mt-5 flex flex-wrap gap-2">
                   {tech.map(item => (
-                    <span key={item} className="rounded-full bg-[#EAF2E8] px-3 py-1 text-xs font-semibold text-[#355E3B]">{item}</span>
+                    <span key={item} className="bg-[#EAF2E8] px-3 py-1 text-xs font-semibold text-[#355E3B]">{item}</span>
                   ))}
                 </div>
               </div>
@@ -847,28 +980,36 @@ function Partners() {
   const row = [...filtered, ...filtered, ...filtered, ...filtered];
 
   return (
-    <section className="overflow-hidden px-5 py-24">
+    <section className="overflow-hidden px-5 py-24 text-white">
       <div className="mx-auto max-w-4xl text-center">
         <h2 className="font-display text-4xl font-extrabold">The Platform Behind Every Internship</h2>
-        <p className="mt-1 font-bold text-leaf-700">Tools, Partners &amp; Campus Network</p>
-        <p className="mt-2">Industry platforms and learning resources connected in one practical talent ecosystem.</p>
+        <p className="mt-2 font-bold text-[#DCE9DC]">Tools, Partners &amp; Campus Network</p>
+        <p className="mt-2 text-white/85">Industry platforms and learning resources connected in one practical talent ecosystem.</p>
+
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           {categories.map(category => (
-            <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}
-              className={`rounded-full px-4 py-1.5 text-sm ring-1 ring-leaf-200 ${filter === category ? 'bg-leaf-900 text-white' : 'bg-white'}`}>
+            <button key={category} aria-pressed={filter === category}
+              onClick={() => setFilter(category)}
+              className={`border border-white/30 px-4 py-1.5 text-sm ${
+                filter === category ? 'bg-white text-[#355E3B]' : 'bg-white/10 text-white'
+              }`}>
               {category}
             </button>
           ))}
         </div>
       </div>
-      <div className="mt-10">
+
+      <div className="mt-10 overflow-hidden">
         <div className="marquee flex w-max gap-4" key={filter}>
           {row.map(([name], i) => (
-            <span key={i} className="whitespace-nowrap rounded-2xl bg-white px-6 py-4 font-display font-bold ring-1 ring-leaf-200">{name}</span>
+            <span key={i} className="whitespace-nowrap border border-white/20 bg-white px-6 py-4 font-display font-bold text-[#355E3B]">
+              {name}
+            </span>
           ))}
         </div>
       </div>
-      <p className="mx-auto mt-6 max-w-xl text-center text-xs text-leaf-900/60">
+
+      <p className="mx-auto mt-6 max-w-xl text-center text-xs text-white/65">
         Names shown are tools and learning platforms used in the ecosystem, not official partnerships or endorsements.
       </p>
       <p className="mt-6 text-center font-display text-xl font-bold">One Network. Real Tools. Career-Ready Outcomes.</p>
@@ -880,8 +1021,9 @@ function Partners() {
 
 function Contact() {
   const [message, setMessage] = useState('');
+
   const icons: Record<string, any> = {
-    LinkedIn: Linkedin, Instagram, Facebook, WhatsApp: MessageCircle
+    LinkedIn, Instagram, Facebook, WhatsApp: MessageCircle
   };
 
   const send = (event: FormEvent) => {
@@ -890,17 +1032,29 @@ function Contact() {
   };
 
   return (
-    <section id="contact" className="mx-auto grid max-w-6xl gap-10 px-5 py-24 md:grid-cols-2">
+    <section id="contact"
+      className="mx-auto grid max-w-6xl gap-10 px-5 py-24 text-white md:grid-cols-2">
       <div>
-        <h2 className="font-display text-4xl font-extrabold">Let's Build Something Amazing</h2>
-        <p className="mt-3">Have a project, business idea, or collaboration opportunity? Let's connect.</p>
-        <a href={`mailto:${CONFIG.email}`} className="mt-4 flex items-center gap-2 font-bold"><Mail size={18} /> {CONFIG.email}</a>
+        <p className="text-xs font-bold uppercase tracking-widest text-white/70">Get In Touch</p>
+        <h2 className="mt-2 font-display text-4xl font-extrabold">Let's Build Something Amazing</h2>
+        <p className="mt-3 text-white/85">
+          Have a project, business idea, or collaboration opportunity? Let's connect.
+        </p>
+
+        <a href={`mailto:${CONFIG.email}`} className="mt-4 flex items-center gap-2 font-bold">
+          <Mail size={18} /> {CONFIG.email}
+        </a>
+
         <div className="mt-4 flex gap-3">
           {Object.entries(CONFIG.social).map(([name, url]) => {
             const Icon = icons[name] || MessageCircle;
             return (
-              <a key={name} href={url && url !== '#' ? url : undefined} target={url && url !== '#' ? '_blank' : undefined} rel="noopener noreferrer" aria-label={name}
-                className="rounded-full bg-white p-3 ring-1 ring-leaf-200 transition hover:bg-leaf-100">
+              <a key={name}
+                href={url && url !== '#' ? url : undefined}
+                target={url && url !== '#' ? '_blank' : undefined}
+                rel="noopener noreferrer"
+                aria-label={name}
+                className="bg-white p-3 text-[#355E3B] ring-1 ring-white/30 transition hover:bg-[#DCE9DC]">
                 <Icon size={18} />
               </a>
             );
@@ -918,8 +1072,11 @@ function Contact() {
         <label className="text-sm font-medium">Message
           <textarea required rows={4} className={field} />
         </label>
-        <button type="submit" className="btn btn-p justify-center">Send message</button>
-        {message && <p role="status" className="text-sm">{message}</p>}
+        <button type="submit"
+          className="bg-white px-5 py-3 font-bold text-[#355E3B] transition hover:bg-[#DCE9DC]">
+          Send Message
+        </button>
+        {message && <p role="status" className="text-sm text-white">{message}</p>}
       </form>
     </section>
   );
@@ -933,14 +1090,18 @@ function Footer() {
       <h4 className="font-display font-bold text-[#24452A]">{title}</h4>
       <ul className="mt-3 space-y-2 text-sm">
         {links.map(([label, href]) => (
-          <li key={label}><a href={href} className="text-[#24452A]/75 transition hover:text-[#183820] hover:underline">{label}</a></li>
+          <li key={label}>
+            <a href={href} className="text-[#24452A]/75 transition hover:text-[#183820] hover:underline">
+              {label}
+            </a>
+          </li>
         ))}
       </ul>
     </div>
   );
 
   return (
-    <footer id="portal" className="bg-transparent px-5 pb-8 pt-16 text-[#24452A]">
+    <footer id="portal" className="bg-[#F1F6F0] px-5 pb-8 pt-16 text-[#24452A]">
       <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-5">
         <div className="md:col-span-1">
           <Logo />
@@ -948,19 +1109,39 @@ function Footer() {
             Empowering learners, building digital solutions, and creating opportunities through technology and innovation.
           </p>
         </div>
-        {column('Company', [['Home', '#home'], ['About Us', '#founder'], ['Founder', '#founder'], ['Contact', '#contact']])}
-        {column('Explore', [['Internships', '#internships'], ['Courses', '#courses'], ['Services', '#services'], ['Projects', '#projects']])}
-        {column('Resources', [['Internship Portal', '#portal'], ['FAQs', '#how'], ['Privacy Policy', '#portal'], ['Terms & Conditions', '#portal']])}
-        {column('Connect', [...Object.entries(CONFIG.social), ['Email', 'mailto:' + CONFIG.email]] as [string, string][])}
+
+        {column('Company', [
+          ['Home', '#home'], ['About Us', '#founder'],
+          ['Founder', '#founder'], ['Contact', '#contact']
+        ])}
+
+        {column('Explore', [
+          ['Internships', '#internships'], ['Courses', '#courses'],
+          ['Services', '#services'], ['Projects', '#projects']
+        ])}
+
+        {column('Resources', [
+          ['Internship Portal', '#portal'], ['FAQs', '#how'],
+          ['Privacy Policy', '#portal'], ['Terms & Conditions', '#portal']
+        ])}
+
+        {column('Connect', [
+          ...Object.entries(CONFIG.social),
+          ['Email', 'mailto:' + CONFIG.email]
+        ] as [string, string][])}
       </div>
 
       {CONFIG.mapEmbedUrl && (
-        <iframe title="Location" loading="lazy" src={CONFIG.mapEmbedUrl} className="mx-auto mt-10 h-56 w-full max-w-7xl rounded-2xl" />
+        <iframe title="Location" loading="lazy" src={CONFIG.mapEmbedUrl}
+          className="mx-auto mt-10 h-56 w-full max-w-7xl" />
       )}
 
       <div className="mx-auto mt-10 flex max-w-7xl items-center justify-between border-t border-[#355E3B]/20 pt-6 text-sm">
         <p className="text-[#24452A]/75">© 2026 ARSFAMTECH</p>
-        <a href="#home" className="btn btn-s !border-[#355E3B] !text-[#24452A] !py-2"><ArrowUp size={16} /> Back to top</a>
+        <a href="#home"
+          className="inline-flex items-center gap-2 border border-[#355E3B] px-4 py-2 font-bold text-[#24452A] transition hover:bg-[#355E3B] hover:text-white">
+          <ArrowUp size={16} /> Back to Top
+        </a>
       </div>
     </footer>
   );
@@ -971,32 +1152,35 @@ function Footer() {
 export default function App() {
   return (
     <>
+      <style>{`
+        html { scroll-behavior: smooth; }
+        body { margin: 0; }
+        #root :where(button, a, input, select, textarea, article, [class*="rounded-"]) {
+          border-radius: 0 !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+        }
+      `}</style>
+
       <Header />
+
       <main className="min-h-screen"
         style={{
-          background: 'linear-gradient(180deg, #355E3B 0%, #426B47 14%, #527653 29%, #789879 45%, #9DBA9E 61%, #BDD2BE 76%, #DCE9DC 89%, #F1F6F0 100%)'
+          background: 'linear-gradient(180deg, #355E3B 0%, #3D6542 14%, #496F4E 29%, #5D805F 45%, #789879 61%, #91AC92 76%, #AFC6AF 89%, #C8DCC8 100%)'
         }}>
         <Hero />
-        <AnnouncementTicker />
         <Internships />
-        <AnnouncementTicker />
         <Apply />
-        <AnnouncementTicker />
         <Services />
-        <AnnouncementTicker />
         <Courses />
-        <AnnouncementTicker />
         <How />
-        <AnnouncementTicker />
         <Founder />
-        <AnnouncementTicker />
         <Projects />
-        <AnnouncementTicker />
         <Partners />
-        <AnnouncementTicker />
         <Contact />
-        <AnnouncementTicker />
       </main>
+
       <Footer />
     </>
   );
