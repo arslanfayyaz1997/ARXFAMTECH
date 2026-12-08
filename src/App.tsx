@@ -123,27 +123,26 @@ function Header() {
 
 /* ================= HORIZONTAL HERO ALERT ================= */
 
+
+/* ================= HORIZONTAL HIRING ALERT ================= */
+
 function HorizontalAlert() {
-  const message = 'ALERT · ARSFAMTECH IS HIRING ITS NEW BATCH · APPLY NOW ·';
+  const message = 'ALERT  ·  ARSFAMTECH IS HIRING ITS NEW BATCH  ·  APPLY NOW';
 
   return (
     <a
       href="#apply"
       aria-label="ARSFAMTECH is hiring its new batch. Apply now."
-      className="block w-full overflow-hidden border-y border-white/20 bg-[#24452A] py-3 text-white"
+      className="relative z-20 block w-full overflow-hidden border-y border-white/20 bg-[#24452A] py-4 text-white"
     >
-      <div className="hiring-marquee flex w-max">
-        {[0, 1].map(group => (
-          <div key={group} className="flex shrink-0">
-            {[0, 1, 2, 3].map(item => (
-              <span
-                key={`${group}-${item}`}
-                className="shrink-0 px-8 text-sm font-extrabold tracking-[0.15em] sm:text-base"
-              >
-                {message}
-              </span>
-            ))}
-          </div>
+      <div className="hiring-marquee flex w-max items-center whitespace-nowrap">
+        {[0, 1, 2, 3].map((item) => (
+          <span
+            key={item}
+            className="shrink-0 px-10 text-sm font-extrabold tracking-[0.15em] sm:text-base"
+          >
+            {message}
+          </span>
         ))}
       </div>
 
@@ -154,11 +153,14 @@ function HorizontalAlert() {
         }
 
         .hiring-marquee {
-          animation: hiring-marquee 25s linear infinite;
+          animation: hiring-marquee 22s linear infinite;
+          white-space: nowrap;
+          flex-wrap: nowrap;
         }
 
-        .hiring-marquee:hover {
-          animation-play-state: paused;
+        .hiring-marquee span {
+          white-space: nowrap;
+          flex-shrink: 0;
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -170,6 +172,7 @@ function HorizontalAlert() {
     </a>
   );
 }
+
 
 /* ================= ANIMATED STATISTICS ================= */
 
