@@ -980,7 +980,7 @@ function Contact() {
   const [message, setMessage] = useState('');
 
   const icons: Record<string, any> = {
-    LinkedIn,
+    Linkedin,
     Instagram,
     Facebook,
     WhatsApp: MessageCircle
