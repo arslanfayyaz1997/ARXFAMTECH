@@ -218,22 +218,47 @@ function StatCard({ value, label, index, color }: {
 
 /* ================= HERO ================= */
 
+
 function Hero() {
   return (
-    <section id="home"
-      className="relative isolate flex min-h-[100svh] items-center overflow-hidden px-5 pb-10 pt-28 text-white">
+    <section
+      id="home"
+      className="relative isolate flex min-h-[100svh] items-center overflow-hidden bg-[#355E3B] px-5 pb-10 pt-28 text-white"
+    >
 
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10"
-        style={{
-          background: `
-            radial-gradient(ellipse at 15% 20%, rgba(220,233,220,0.16), transparent 45%),
-            radial-gradient(ellipse at 85% 75%, rgba(36,69,42,0.25), transparent 50%)
-          `
-        }} />
+      {/* PREMIUM HUNTER GREEN BACKGROUND DESIGN */}
 
-      <div className="pointer-events-none absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-[#9DBA9E]/15 blur-[100px]" />
-      <div className="pointer-events-none absolute -bottom-40 -left-32 -z-10 h-96 w-96 rounded-full bg-[#789879]/20 blur-[100px]" />
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
 
+        {/* Deep Hunter Green Gradient */}
+        <div className="absolute inset-0 bg-gradient-to-br from-[#183D27] via-[#355E3B] to-[#456B4A]" />
+
+        {/* Top Left Glow */}
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-[#A8C9A8]/20 blur-[130px]" />
+
+        {/* Right Glow */}
+        <div className="absolute -right-32 top-1/4 h-[450px] w-[450px] rounded-full bg-[#B8D5B8]/15 blur-[130px]" />
+
+        {/* Bottom Glow */}
+        <div className="absolute -bottom-48 left-1/4 h-[500px] w-[500px] rounded-full bg-[#183A20]/50 blur-[130px]" />
+
+        {/* Technology Grid */}
+        <div
+          className="absolute inset-0 opacity-[0.08]"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.3) 1px, transparent 1px)",
+            backgroundSize: "55px 55px"
+          }}
+        />
+
+        {/* Decorative Circle Outline */}
+        <div className="absolute -right-32 top-16 h-[500px] w-[500px] rounded-full border border-white/[0.08]" />
+        <div className="absolute -right-16 top-32 h-[370px] w-[370px] rounded-full border border-white/[0.08]" />
+
+        {/* Bottom Light Line */}
+        <div className="absolute bottom-0 h-px w-full bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+      </div>
 
       <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 pr-8 md:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] md:gap-14 md:pr-10">
 
@@ -311,6 +336,7 @@ function Hero() {
     </section>
   );
 }
+
 
 /* ================= INTERNSHIPS ================= */
 
