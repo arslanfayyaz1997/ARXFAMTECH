@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, FormEvent } from 'react';
+
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import {
   Menu, X, ArrowUp, ChevronRight, BadgeCheck, Clock, Award,
-  Mail, LinkedIn, Instagram, Facebook, MessageCircle, Sparkles
+  Mail, Linkedin, Instagram, Facebook, MessageCircle, Sparkles
 } from 'lucide-react';
 import { CONFIG } from './config';
 import { tracks, trackFilters, services, projects, partners } from './data';
@@ -452,7 +454,7 @@ function Apply() {
     setStep(current => Math.min(4, current + 1));
   };
 
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!stepValid()) {
@@ -898,7 +900,7 @@ function Founder() {
           ARSFAMTECH was founded by Arslan Fayyaz with a vision to make technology, practical learning, and digital opportunities more accessible. The platform brings together internships, professional learning, software development, creative services, and AI-powered innovation under one ecosystem.
         </p>
         <a href={CONFIG.founderLinkedIn} className="mt-6 inline-flex items-center gap-2 border border-white/40 px-5 py-3 font-bold text-white transition hover:bg-white/15">
-          <Linkedin size={18} /> Linkedin
+          <Linkedin size={18} /> LinkedIn
         </a>
       </div>
     </section>
@@ -1022,11 +1024,15 @@ function Partners() {
 function Contact() {
   const [message, setMessage] = useState('');
 
-  const icons: Record<string, any> = {
-    LinkedIn, Instagram, Facebook, WhatsApp: MessageCircle
+  // Correct mapping: LinkedIn is the social key, Linkedin is the Lucide icon.
+  const icons: Record<string, React.ComponentType<{ size?: number }>> = {
+    LinkedIn: Linkedin,
+    Instagram: Instagram,
+    Facebook: Facebook,
+    WhatsApp: MessageCircle
   };
 
-  const send = (event: FormEvent) => {
+  const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage('No form backend is connected yet. Email us directly: ' + CONFIG.email);
   };
