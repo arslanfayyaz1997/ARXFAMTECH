@@ -23,10 +23,24 @@ const scene = (h: number) => ({
 
 /* ================= LOGO ================= */
 
-const Logo = ({ light = false }: { light?: boolean }) => (
+const Logo = () => (
   <a href="#home" className="flex items-center gap-2">
-    <img src="/logo-symbol.png" alt="ARSFAMTECH" className="h-9 w-auto" />
-    <span className={`font-display text-xl font-extrabold tracking-tight ${light ? 'text-white' : 'text-[#355E3B]'}`}>
+    <span
+      role="img"
+      aria-label="ARSFAMTECH logo"
+      className="h-9 w-9 shrink-0 bg-[#355E3B]"
+      style={{
+        WebkitMaskImage: "url('/logo-symbol.png')",
+        maskImage: "url('/logo-symbol.png')",
+        WebkitMaskRepeat: "no-repeat",
+        maskRepeat: "no-repeat",
+        WebkitMaskPosition: "center",
+        maskPosition: "center",
+        WebkitMaskSize: "contain",
+        maskSize: "contain"
+      }}
+    />
+    <span className="font-display text-xl font-extrabold tracking-tight text-[#355E3B]">
       ARSFAMTECH
     </span>
   </a>
@@ -159,12 +173,12 @@ function StatCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ delay: index * 0.15, duration: 0.6 }}
-      className="min-w-0 text-center sm:text-left"
+      className="min-w-0 border-b border-white/20 pb-5 last:border-b-0 last:pb-0"
     >
-      <p className="font-display text-3xl font-extrabold tracking-tight text-white md:text-4xl">
-        {count.toLocaleString('en-US')}+
+      <p className="font-display text-4xl font-extrabold tracking-tight text-white md:text-5xl">
+        {count.toLocaleString('en-US')}<span className="text-[#BDD2BE]">+</span>
       </p>
-      <p className="mt-1 text-xs font-semibold tracking-wide text-white/65 md:text-sm">
+      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/65 md:text-sm">
         {label}
       </p>
     </motion.div>
@@ -177,20 +191,20 @@ function Hero() {
   return (
     <section
       id="home"
-      className="relative isolate overflow-hidden bg-[#183820] px-5 pb-14 pt-32 text-white md:pb-20 md:pt-40"
+      className="relative isolate overflow-hidden bg-transparent px-5 pb-14 pt-32 text-white md:pb-20 md:pt-40"
     >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(ellipse at 15% 20%, rgba(120,180,115,0.30), transparent 45%), radial-gradient(ellipse at 85% 75%, rgba(53,94,59,0.65), transparent 50%), linear-gradient(135deg,#183820 0%,#355E3B 55%,#24452A 100%)'
+            'radial-gradient(ellipse at 15% 20%, rgba(220,233,220,0.16), transparent 45%), radial-gradient(ellipse at 85% 75%, rgba(36,69,42,0.12), transparent 50%)'
         }}
       />
       <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 -z-10 h-96 w-96 rounded-full bg-[#9DBA9E]/15 blur-[100px]" />
       <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 -z-10 h-96 w-96 rounded-full bg-[#789879]/20 blur-[100px]" />
 
-      <div className="relative mx-auto max-w-7xl">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-12 md:grid-cols-[minmax(0,1.45fr)_minmax(250px,0.55fr)] md:gap-16">
         <div className="max-w-4xl">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -199,7 +213,7 @@ function Hero() {
             className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-bold tracking-[0.15em] text-[#DCE9DC] backdrop-blur"
           >
             <Sparkles size={15} />
-            TECHNOLOGY · INNOVATION · OPPORTUNITY
+            GLOBAL INTERNSHIP & TECHNOLOGY PLATFORM
           </motion.div>
 
           <motion.p
@@ -208,7 +222,7 @@ function Hero() {
             transition={{ delay: 0.1 }}
             className="mb-3 font-display text-sm font-extrabold uppercase tracking-[0.25em] text-[#BDD2BE] md:text-base"
           >
-            Welcome to
+            LEARN · BUILD · GROW
           </motion.p>
 
           <motion.h1
@@ -217,9 +231,11 @@ function Hero() {
             transition={{ delay: 0.2, duration: 0.8 }}
             className="font-display text-5xl font-extrabold leading-[1.08] tracking-tight md:text-7xl"
           >
-            ARSFAMTECH
+            Build Skills.
             <br />
-            <span className="text-[#BDD2BE]">Learn. Build. Innovate.</span>
+            <span className="text-[#DCE9DC]">Gain Experience.</span>
+            <br />
+            Shape Your Future.
           </motion.h1>
 
           <motion.p
@@ -228,11 +244,14 @@ function Hero() {
             transition={{ delay: 0.35 }}
             className="mt-6 max-w-2xl text-sm leading-7 text-white/75 md:text-lg md:leading-8"
           >
-            ARSFAMTECH is a technology and innovation platform bringing
-            together practical internships, digital services, professional
-            learning and AI-powered solutions. We help people develop
-            skills, transform ideas into projects and explore opportunities
-            in the digital world.
+            ARSFAMTECH is a global internship and technology learning
+            platform designed to help students and aspiring professionals
+            gain practical experience. Explore remote internship programs,
+            work on real-world projects, strengthen in-demand technical
+            skills, learn through guided tasks, and build a portfolio that
+            supports your career journey. We also bring digital services,
+            software solutions and emerging technologies together in one
+            growing ecosystem.
           </motion.p>
 
           <motion.div
@@ -241,13 +260,6 @@ function Hero() {
             transition={{ delay: 0.5 }}
             className="mt-8 flex flex-wrap gap-3"
           >
-            <a
-              href="#services"
-              className="inline-flex items-center gap-3 rounded-xl bg-white px-6 py-3.5 text-sm font-extrabold text-[#355E3B] shadow-xl transition duration-300 hover:-translate-y-1 hover:bg-[#EAF2E9]"
-            >
-              Explore ARSFAMTECH
-              <ChevronRight size={18} />
-            </a>
             <a
               href="#internships"
               className="inline-flex items-center gap-3 rounded-xl border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur transition duration-300 hover:-translate-y-1 hover:bg-white/20"
@@ -258,23 +270,26 @@ function Hero() {
           </motion.div>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 25 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="mt-16 border-t border-white/20 pt-8 md:mt-20 md:pt-10"
+        <motion.aside
+          initial={{ opacity: 0, x: 28 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.35, duration: 0.75 }}
+          className="w-full max-w-sm justify-self-start md:justify-self-end"
+          aria-label="ARSFAMTECH highlights"
         >
-          <div className="grid grid-cols-3 gap-4 md:max-w-3xl md:gap-12">
+          <p className="mb-7 text-xs font-extrabold tracking-[0.22em] text-[#BDD2BE]">
+            OUR IMPACT
+          </p>
+          <div className="space-y-6">
             <StatCard value={200} label="Learners Mentored" index={0} />
             <StatCard value={tracks.length} label="Internship Tracks" index={1} />
             <StatCard value={services.length} label="Digital Services" index={2} />
           </div>
-        </motion.div>
+        </motion.aside>
 
-        <div className="mt-10 flex items-center gap-3 text-xs font-semibold tracking-wide text-white/50">
+        <div className="col-span-full mt-1 flex items-center gap-3 text-xs font-semibold tracking-wide text-white/50">
           <span className="h-px w-10 bg-white/40" />
-          BUILDING DIGITAL POSSIBILITIES
+          PRACTICAL LEARNING · REAL PROJECTS · CAREER GROWTH
         </div>
       </div>
     </section>
@@ -409,7 +424,7 @@ function Apply() {
   };
 
   return (
-    <section id="apply" className="bg-white px-5 py-20">
+    <section id="apply" className="bg-transparent px-5 py-20">
       <div className="mx-auto max-w-3xl">
         <h2 className="font-display text-3xl font-extrabold">Apply for an internship</h2>
         <form onSubmit={onSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -507,7 +522,7 @@ function Services() {
 
 function Courses() {
   return (
-    <section id="courses" className="mx-auto max-w-7xl px-5 py-16">
+    <section id="courses" className="mx-auto max-w-7xl bg-transparent px-5 py-16">
       <h2 className="font-display text-3xl font-extrabold">Courses</h2>
       <p className="mt-2 text-leaf-900/80">Professional courses are coming soon. Add your course catalogue here.</p>
     </section>
@@ -518,7 +533,7 @@ function Courses() {
 
 function How() {
   return (
-    <section id="how" className="bg-gradient-to-b from-leaf-100 to-leaf-50 px-5 py-24">
+    <section id="how" className="bg-transparent px-5 py-24">
       <div className="mx-auto max-w-4xl">
         <h2 className="font-display text-4xl font-extrabold">How Your Internship Works</h2>
         <p className="mt-2">Your journey from application to achievement.</p>
@@ -581,7 +596,7 @@ function Projects() {
   const [filter, setFilter] = useState('All');
 
   return (
-    <section id="projects" className="bg-white px-5 py-24">
+    <section id="projects" className="bg-transparent px-5 py-24">
       <div className="mx-auto max-w-7xl">
         <h2 className="font-display text-4xl font-extrabold">Our Project Portfolio</h2>
         <p className="mt-2 text-xl font-bold text-leaf-700">{CONFIG.projectsCount} Real Projects, Built and Shipped</p>
@@ -743,11 +758,11 @@ function Contact() {
 function Footer() {
   const column = (title: string, links: [string, string][]) => (
     <div>
-      <h4 className="font-display font-bold text-white">{title}</h4>
+      <h4 className="font-display font-bold text-[#24452A]">{title}</h4>
       <ul className="mt-3 space-y-2 text-sm">
         {links.map(([label, href]) => (
           <li key={label}>
-            <a href={href} className="text-white/75 transition hover:text-white hover:underline">{label}</a>
+            <a href={href} className="text-[#24452A]/75 transition hover:text-[#183820] hover:underline">{label}</a>
           </li>
         ))}
       </ul>
@@ -755,11 +770,11 @@ function Footer() {
   );
 
   return (
-    <footer id="portal" className="bg-gradient-to-b from-[#355E3B] to-[#183820] px-5 pb-8 pt-16 text-white">
+    <footer id="portal" className="bg-transparent px-5 pb-8 pt-16 text-[#24452A]">
       <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-5">
         <div className="md:col-span-1">
-          <Logo light />
-          <p className="mt-3 text-sm text-white/75">
+          <Logo />
+          <p className="mt-3 text-sm text-[#24452A]/75">
             Empowering learners, building digital solutions, and creating
             opportunities through technology and innovation.
           </p>
@@ -801,9 +816,9 @@ function Footer() {
         />
       )}
 
-      <div className="mx-auto mt-10 flex max-w-7xl items-center justify-between border-t border-white/20 pt-6 text-sm">
-        <p className="text-white/75">© 2026 ARSFAMTECH</p>
-        <a href="#home" className="btn btn-s !py-2">
+      <div className="mx-auto mt-10 flex max-w-7xl items-center justify-between border-t border-[#355E3B]/20 pt-6 text-sm">
+        <p className="text-[#24452A]/75">© 2026 ARSFAMTECH</p>
+        <a href="#home" className="btn btn-s !border-[#355E3B] !text-[#24452A] !py-2">
           <ArrowUp size={16} /> Back to top
         </a>
       </div>
@@ -817,7 +832,13 @@ export default function App() {
   return (
     <>
       <Header />
-      <main>
+      <main
+        className="min-h-screen"
+        style={{
+          background:
+            'linear-gradient(180deg, #355E3B 0%, #426B47 14%, #527653 29%, #789879 45%, #9DBA9E 61%, #BDD2BE 76%, #DCE9DC 89%, #F1F6F0 100%)'
+        }}
+      >
         <Hero />
         <Internships />
         <Apply />
