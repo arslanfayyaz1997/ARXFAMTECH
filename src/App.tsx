@@ -1025,12 +1025,12 @@ function Contact() {
   const [message, setMessage] = useState('');
 
   // Correct mapping: LinkedIn is the social key, Linkedin is the Lucide icon.
-  const icons: Record<string, React.ComponentType<{ size?: number }>> = {
-    LinkedIn: Linkedin,
-    Instagram: Instagram,
-    Facebook: Facebook,
-    WhatsApp: MessageCircle
-  };
+ const icons: Record<string, React.ElementType> = {
+  LinkedIn: Linkedin,
+  Instagram: Instagram,
+  Facebook: Facebook,
+  WhatsApp: MessageCircle
+};
 
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
