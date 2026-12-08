@@ -976,14 +976,18 @@ function Partners() {
 
 /* ================= CONTACT ================= */
 
+
+/* ================= CONTACT ================= */
+
 function Contact() {
   const [message, setMessage] = useState('');
 
+  // Social media icon mapping
   const icons: Record<string, any> = {
-    Linkedin,
-    Instagram,
-    Facebook,
-    WhatsApp: MessageCircle
+    LinkedIn: Linkedin,
+    Instagram: Instagram,
+    Facebook: Facebook,
+    WhatsApp: MessageCircle,
   };
 
   const send = (event: FormEvent) => {
@@ -1001,12 +1005,12 @@ function Contact() {
     >
       <div>
         <h2 className="font-display text-4xl font-extrabold">
-          Let&apos;s Build Something Amazing
+          Let's Build Something Amazing
         </h2>
 
         <p className="mt-3">
           Have a project, business idea, or collaboration opportunity?
-          Let&apos;s connect.
+          Let's connect.
         </p>
 
         <a
@@ -1019,14 +1023,16 @@ function Contact() {
 
         <div className="mt-4 flex gap-3">
           {Object.entries(CONFIG.social).map(([name, url]) => {
-            const Icon = icons[name];
+            const Icon = icons[name] || MessageCircle;
 
             return (
               <a
                 key={name}
-                href={url}
+                href={url && url !== '#' ? url : undefined}
+                target={url && url !== '#' ? '_blank' : undefined}
+                rel="noopener noreferrer"
                 aria-label={name}
-                className="rounded-full bg-white p-3 ring-1 ring-leaf-200 hover:bg-leaf-100"
+                className="rounded-full bg-white p-3 ring-1 ring-leaf-200 transition hover:bg-leaf-100"
               >
                 <Icon size={18} />
               </a>
@@ -1039,6 +1045,7 @@ function Contact() {
         {['Name', 'Email', 'Subject'].map(label => (
           <label key={label} className="text-sm font-medium">
             {label}
+
             <input
               required
               className={field}
@@ -1049,10 +1056,18 @@ function Contact() {
 
         <label className="text-sm font-medium">
           Message
-          <textarea required rows={4} className={field} />
+
+          <textarea
+            required
+            rows={4}
+            className={field}
+          />
         </label>
 
-        <button className="btn btn-p justify-center">
+        <button
+          type="submit"
+          className="btn btn-p justify-center"
+        >
           Send message
         </button>
 
@@ -1065,6 +1080,7 @@ function Contact() {
     </section>
   );
 }
+
 
 /* ================= FOOTER ================= */
 
