@@ -31,7 +31,7 @@ function Logo() {
       <span
         role="img"
         aria-label="ARSFAMTECH logo"
-        className="h-9 w-9 shrink-0 bg-[#355E3B]"
+        className="h-11 w-11 shrink-0 bg-[#355E3B]"
         style={{
           WebkitMaskImage: "url('/logo-symbol.png')",
           maskImage: "url('/logo-symbol.png')",
