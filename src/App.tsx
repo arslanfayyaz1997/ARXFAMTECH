@@ -1196,6 +1196,14 @@ function Footer() {
 /* ================= MAIN APP ================= */
 
 export default function App() {
+  const [showPortal, setShowPortal] = useState(false);
+
+  if (showPortal) {
+    return (
+      <AdminDashboard onBack={() => setShowPortal(false)} />
+    );
+  }
+
   return (
     <>
       <style>{`
@@ -1209,12 +1217,14 @@ export default function App() {
         }
       `}</style>
 
-      <Header />
+      <Header onPortalClick={() => setShowPortal(true)} />
 
-      <main className="min-h-screen"
+      <main
+        className="min-h-screen"
         style={{
           background: 'linear-gradient(180deg, #355E3B 0%, #3D6542 14%, #496F4E 29%, #5D805F 45%, #789879 61%, #91AC92 76%, #AFC6AF 89%, #C8DCC8 100%)'
-        }}>
+        }}
+      >
         <Hero />
         <HorizontalAlert />
         <Internships />
@@ -1232,3 +1242,4 @@ export default function App() {
     </>
   );
 }
+
