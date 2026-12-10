@@ -541,7 +541,7 @@ function Apply() {
       }
       setMessage(
   'Your application has been successfully submitted to ARSFAMTECH. Our team will review your application and contact you regarding the next steps. Thank you for your interest in joining ARSFAMTECH!'
-);
+
       );
 
       setData(initialApplication);
