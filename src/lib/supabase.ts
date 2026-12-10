@@ -1,10 +1,12 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'https://eakiltwrhjoyqhcylxvv.supabase.co';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabasePublishableKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-const supabasePublishableKey =
-  'sb_publishable_Em_rva9AzCiqKkfIQeuHrQ__8QmVt_c';
+if (!supabaseUrl || !supabasePublishableKey) {
+  throw new Error('Supabase environment variables are missing.');
+}
 
 export const supabase = createClient(
   supabaseUrl,
