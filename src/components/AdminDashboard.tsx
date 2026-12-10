@@ -1,57 +1,47 @@
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 
 type Application = {
   id: string;
   full_name: string;
   email: string;
-  status: string;
+  status: 'pending' | 'approved' | 'rejected';
   program: string | null;
   qualification: string | null;
   institute: string | null;
   city: string | null;
   whatsapp: string | null;
-  applied_at: string;
+  applied_at: string | null;
   intern_id: string | null;
   portal_deadline_at: string | null;
   offer_letter_issued_at: string | null;
   admin_notes: string | null;
 };
 
-export default function AdminDashboard() {
+type Props = {
+  onBack: () => void;
+};
+
+export default function AdminDashboard({ onBack }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loggedIn, setLoggedIn] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [loginLoading, setLoginLoading] = useState(false);
   const [applications, setApplications] = useState<Application[]>([]);
-  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
-  const checkAdmin = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .single();
-
-    if (error || data?.role !== 'admin') {
-      await supabase.auth.signOut();
-      setLoggedIn(false);
-      setMessage('Admin access only.');
-      return false;
-    }
-
-    setLoggedIn(true);
-    await loadApplications();
-    return true;
-  };
-
-  const loadApplications = async () => {
+  const loadApplications = useCallback(async () => {
     setLoading(true);
+    setError('');
 
-    const { data, error } = await supabase
+    const { data, error: fetchError } = await supabase
       .from('applications')
       .select(`
         id,
@@ -71,339 +61,532 @@ export default function AdminDashboard() {
       `)
       .order('applied_at', { ascending: false });
 
-    if (error) {
-      setMessage(error.message);
+    if (fetchError) {
+      setError(fetchError.message);
     } else {
       setApplications((data || []) as Application[]);
     }
 
     setLoading(false);
-  };
+  }, []);
+
+  const verifyAdmin = useCallback(async (userId: string) => {
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (profileError || profile?.role !== 'admin') {
+      await supabase.auth.signOut();
+      setLoggedIn(false);
+      setError('Access denied. Admin account required.');
+      return false;
+    }
+
+    setLoggedIn(true);
+    setError('');
+    await loadApplications();
+    return true;
+  }, [loadApplications]);
 
   useEffect(() => {
+    let active = true;
+
     const restoreSession = async () => {
       const { data } = await supabase.auth.getSession();
 
-      if (data.session?.user) {
-        await checkAdmin(data.session.user.id);
-      } else {
-        setLoading(false);
+      if (active && data.session?.user) {
+        await verifyAdmin(data.session.user.id);
+      }
+
+      if (active) {
+        setCheckingSession(false);
       }
     };
 
     restoreSession();
-  }, []);
 
-  const login = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLoading(true);
-    setMessage('');
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
+      if (!session) {
+        setLoggedIn(false);
+      }
     });
 
-    if (error || !data.user) {
-      setMessage(error?.message || 'Login failed.');
-      setLoading(false);
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [verifyAdmin]);
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginLoading(true);
+    setError('');
+    setMessage('');
+
+    const { data, error: loginError } =
+      await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+    if (loginError || !data.user) {
+      setError(loginError?.message || 'Login failed.');
+      setLoginLoading(false);
       return;
     }
 
-    const allowed = await checkAdmin(data.user.id);
+    const isAdmin = await verifyAdmin(data.user.id);
 
-    if (!allowed) {
-      setMessage('This account does not have admin access.');
+    if (!isAdmin) {
+      setLoginLoading(false);
+      return;
     }
 
-    setLoading(false);
+    setMessage('Admin login successful.');
+    setPassword('');
+    setLoginLoading(false);
   };
 
-  const logout = async () => {
+  const handleLogout = async () => {
     await supabase.auth.signOut();
     setLoggedIn(false);
     setApplications([]);
-    setPassword('');
-    setMessage('You have been logged out.');
+    setMessage('');
+    setError('');
   };
 
-  const updateStatus = async (
-    application: Application,
+  const updateApplicationStatus = async (
+    applicationId: string,
     status: 'approved' | 'rejected'
   ) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to ${status} ${application.full_name}'s application?`
-    );
+    const action = status === 'approved' ? 'approve' : 'reject';
 
-    if (!confirmed) return;
+    if (!window.confirm(`Are you sure you want to ${action} this application?`)) {
+      return;
+    }
 
-    setBusyId(application.id);
+    setBusyId(applicationId);
+    setError('');
     setMessage('');
 
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from('applications')
       .update({ status })
-      .eq('id', application.id);
+      .eq('id', applicationId);
 
-    if (error) {
-      setMessage(error.message);
+    if (updateError) {
+      setError(updateError.message);
     } else {
       setMessage(`Application ${status} successfully.`);
       await loadApplications();
     }
 
-    setBusyId('');
+    setBusyId(null);
   };
 
-  const issueOffer = async (application: Application) => {
-    const confirmed = window.confirm(
-      `Issue an offer record for ${application.full_name}? This will generate an Intern ID and start the 14-day deadline.`
-    );
+  const issueOffer = async (applicationId: string) => {
+    if (
+      !window.confirm(
+        'Issue an offer for this applicant? The portal deadline will be set to 14 days after issuance.'
+      )
+    ) {
+      return;
+    }
 
-    if (!confirmed) return;
-
-    setBusyId(application.id);
+    setBusyId(applicationId);
+    setError('');
     setMessage('');
 
-    const { data, error } = await supabase.functions.invoke('issue-offer', {
-      body: {
-        application_id: application.id,
-      },
-    });
+    const { data, error: functionError } =
+      await supabase.functions.invoke('issue-offer', {
+        body: { application_id: applicationId },
+      });
 
-    if (error) {
-      setMessage(error.message || 'Could not issue offer.');
+    if (functionError) {
+      setError(functionError.message || 'Could not issue offer.');
     } else if (data?.error) {
-      setMessage(data.error);
+      setError(data.error);
     } else {
       setMessage(
-        `Offer record created. Intern ID: ${data.intern?.intern_id || 'Generated'}`
+        `Offer issued successfully. Intern ID: ${data?.intern_id || 'Created'}`
       );
       await loadApplications();
     }
 
-    setBusyId('');
+    setBusyId(null);
   };
 
-  const filteredApplications = applications.filter((item) => {
-    return filter === 'all' || item.status === filter;
+  const filteredApplications = applications.filter((application) => {
+    const searchText = search.toLowerCase();
+
+    const matchesSearch =
+      application.full_name?.toLowerCase().includes(searchText) ||
+      application.email?.toLowerCase().includes(searchText) ||
+      application.intern_id?.toLowerCase().includes(searchText) ||
+      application.program?.toLowerCase().includes(searchText);
+
+    const matchesFilter =
+      filter === 'all' || application.status === filter;
+
+    return matchesSearch && matchesFilter;
   });
 
-  const date = (value: string | null) => {
-    if (!value) return 'Not issued';
+  const total = applications.length;
+  const pending = applications.filter((a) => a.status === 'pending').length;
+  const approved = applications.filter((a) => a.status === 'approved').length;
+  const rejected = applications.filter((a) => a.status === 'rejected').length;
 
-    return new Date(value).toLocaleDateString('en-PK', {
+  const formatDate = (date: string | null) => {
+    if (!date) return '—';
+
+    return new Date(date).toLocaleDateString('en-PK', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
   };
 
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F8F4]">
+        <p className="font-semibold text-[#355E3B]">Checking admin session...</p>
+      </div>
+    );
+  }
+
   if (!loggedIn) {
     return (
-      <main className="min-h-screen bg-[#F1F6F0] px-5 py-16">
-        <div className="mx-auto max-w-md border border-[#D7E3D8] bg-white p-8 shadow-xl">
-          <div className="text-center">
-            <h1 className="text-2xl font-extrabold text-[#355E3B]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F8F4] px-5 py-10">
+        <div className="w-full max-w-md rounded-2xl border border-[#E0E9DE] bg-white p-8 shadow-lg">
+          <button
+            onClick={onBack}
+            className="mb-7 text-sm font-semibold text-[#355E3B] hover:underline"
+          >
+            ← Back to Website
+          </button>
+
+          <div className="mb-7 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF2E8] text-2xl font-black text-[#355E3B]">
+              A
+            </div>
+
+            <h1 className="text-2xl font-black text-[#24452B]">
               ARSFAMTECH
             </h1>
-            <p className="mt-2 text-sm text-slate-500">
+
+            <p className="mt-2 text-sm text-gray-500">
               Administration Portal
             </p>
           </div>
 
-          <form onSubmit={login} className="mt-8 space-y-5">
-            <label className="block text-sm font-semibold text-[#24452A]">
-              Admin Email
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-gray-700">
+                Admin Gmail
+              </label>
               <input
-                className="mt-2 w-full border border-[#D7E3D8] px-4 py-3 outline-none focus:border-[#355E3B]"
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Admin email"
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Enter admin email"
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#355E3B]"
               />
-            </label>
+            </div>
 
-            <label className="block text-sm font-semibold text-[#24452A]">
-              Password
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-gray-700">
+                Password
+              </label>
               <input
-                className="mt-2 w-full border border-[#D7E3D8] px-4 py-3 outline-none focus:border-[#355E3B]"
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Admin password"
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter password"
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#355E3B]"
               />
-            </label>
+            </div>
 
-            {message && (
-              <p className="text-sm text-red-600">{message}</p>
+            {error && (
+              <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {error}
+              </p>
             )}
 
             <button
-              disabled={loading}
-              className="w-full bg-[#355E3B] px-5 py-3 font-bold text-white hover:bg-[#24452A] disabled:opacity-60"
+              type="submit"
+              disabled={loginLoading}
+              className="w-full rounded-lg bg-[#355E3B] px-5 py-3 font-bold text-white transition hover:bg-[#24452B] disabled:opacity-60"
             >
-              {loading ? 'Please wait...' : 'Admin Login'}
+              {loginLoading ? 'Signing in...' : 'Admin Login'}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-xs text-gray-400">
+            Secure access for authorized administrators only.
+          </p>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#F1F6F0] px-4 py-8 sm:px-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#D7E3D8] pb-6">
+    <div className="min-h-screen bg-[#F5F8F4]">
+      <header className="border-b border-[#E0E9DE] bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <div>
-            <h1 className="text-2xl font-extrabold text-[#355E3B]">
-              ARSFAMTECH Admin
+            <h1 className="text-xl font-black tracking-wide text-[#24452B]">
+              ARSFAMTECH
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Internship Management Dashboard
-            </p>
+            <p className="text-sm text-gray-500">Admin Dashboard</p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={loadApplications}
-              className="border border-[#355E3B] px-4 py-2 text-sm font-bold text-[#355E3B]"
+              disabled={loading}
+              className="rounded-lg border border-[#355E3B] px-4 py-2 text-sm font-bold text-[#355E3B] hover:bg-[#EAF2E8] disabled:opacity-50"
             >
-              Refresh
+              {loading ? 'Refreshing...' : 'Refresh'}
             </button>
+
             <button
-              onClick={logout}
-              className="bg-[#355E3B] px-4 py-2 text-sm font-bold text-white"
+              onClick={onBack}
+              className="rounded-lg border border-[#355E3B] px-4 py-2 text-sm font-bold text-[#355E3B] hover:bg-[#EAF2E8]"
+            >
+              Website
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="rounded-lg bg-[#355E3B] px-4 py-2 text-sm font-bold text-white hover:bg-[#24452B]"
             >
               Logout
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section className="mt-7 grid gap-4 sm:grid-cols-3">
-          {[
-            ['Total Applicants', applications.length],
-            ['Pending', applications.filter(a => a.status === 'pending').length],
-            ['Approved', applications.filter(a => a.status === 'approved').length],
-          ].map(([label, value]) => (
-            <div key={label} className="border border-[#D7E3D8] bg-white p-5">
-              <p className="text-sm text-slate-500">{label}</p>
-              <p className="mt-2 text-3xl font-extrabold text-[#355E3B]">
-                {value}
-              </p>
-            </div>
-          ))}
-        </section>
+      <main className="mx-auto max-w-7xl px-5 py-8">
+        <div className="mb-8">
+          <h2 className="text-2xl font-black text-[#24452B]">
+            Applications Management
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Review applicants, manage approvals and issue internship offers.
+          </p>
+        </div>
 
         {message && (
-          <div className="mt-6 border border-[#D7E3D8] bg-white p-4 text-sm text-[#24452A]">
+          <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
             {message}
           </div>
         )}
 
-        <section className="mt-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-xl font-extrabold text-[#24452A]">
-              Internship Applications
-            </h2>
+        {error && (
+          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="border border-[#D7E3D8] bg-white px-4 py-2 text-sm"
+        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'Total Applications', value: total },
+            { label: 'Pending', value: pending },
+            { label: 'Approved', value: approved },
+            { label: 'Rejected', value: rejected },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-xl border border-[#E0E9DE] bg-white p-5 shadow-sm"
             >
-              <option value="all">All Applications</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
+              <p className="text-sm font-medium text-gray-500">
+                {item.label}
+              </p>
+              <p className="mt-2 text-3xl font-black text-[#355E3B]">
+                {item.value}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <section className="overflow-hidden rounded-xl border border-[#E0E9DE] bg-white shadow-sm">
+          <div className="flex flex-col gap-4 border-b border-gray-100 p-5 md:flex-row md:items-center md:justify-between">
+            <h3 className="text-lg font-bold text-[#24452B]">
+              Applicant Records
+            </h3>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search name, email, field or ID..."
+                className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:border-[#355E3B] sm:w-72"
+              />
+
+              <select
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:border-[#355E3B]"
+              >
+                <option value="all">All Applications</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
           </div>
 
-          {loading ? (
-            <p className="mt-8 text-slate-500">Loading applications...</p>
+          {loading && applications.length === 0 ? (
+            <div className="p-10 text-center text-gray-500">
+              Loading applications...
+            </div>
           ) : filteredApplications.length === 0 ? (
-            <p className="mt-8 border border-[#D7E3D8] bg-white p-8 text-center text-slate-500">
+            <div className="p-10 text-center text-gray-500">
               No applications found.
-            </p>
+            </div>
           ) : (
-            <div className="mt-5 space-y-4">
-              {filteredApplications.map((application) => (
-                <article
-                  key={application.id}
-                  className="border border-[#D7E3D8] bg-white p-5 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-bold text-[#24452A]">
-                        {application.full_name}
-                      </h3>
-                      <p className="text-sm text-slate-500">
-                        {application.email}
-                      </p>
-                    </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1050px] text-left text-sm">
+                <thead className="bg-[#F5F8F4] text-xs uppercase tracking-wide text-gray-600">
+                  <tr>
+                    <th className="px-5 py-4">Applicant</th>
+                    <th className="px-5 py-4">Program</th>
+                    <th className="px-5 py-4">Education</th>
+                    <th className="px-5 py-4">Applied</th>
+                    <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Intern ID / Deadline</th>
+                    <th className="px-5 py-4">Actions</th>
+                  </tr>
+                </thead>
 
-                    <span className="bg-[#EAF2E8] px-3 py-1 text-xs font-bold uppercase text-[#355E3B]">
-                      {application.status}
-                    </span>
-                  </div>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredApplications.map((application) => (
+                    <tr key={application.id} className="hover:bg-gray-50">
+                      <td className="px-5 py-5">
+                        <p className="font-bold text-gray-900">
+                          {application.full_name}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {application.email}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {application.whatsapp || application.city || ''}
+                        </p>
+                      </td>
 
-                  <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                    <p><strong>Program:</strong> {application.program || '—'}</p>
-                    <p><strong>Qualification:</strong> {application.qualification || '—'}</p>
-                    <p><strong>Institute:</strong> {application.institute || '—'}</p>
-                    <p><strong>City:</strong> {application.city || '—'}</p>
-                    <p><strong>WhatsApp:</strong> {application.whatsapp || '—'}</p>
-                    <p><strong>Applied:</strong> {date(application.applied_at)}</p>
-                    <p><strong>Intern ID:</strong> {application.intern_id || 'Not issued'}</p>
-                    <p><strong>Offer issued:</strong> {date(application.offer_letter_issued_at)}</p>
-                    <p><strong>Portal deadline:</strong> {date(application.portal_deadline_at)}</p>
-                  </div>
+                      <td className="px-5 py-5 text-gray-700">
+                        {application.program || 'Not specified'}
+                      </td>
 
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-[#EAF2E8] pt-4">
-                    {application.status === 'pending' && (
-                      <>
-                        <button
-                          disabled={busyId === application.id}
-                          onClick={() => updateStatus(application, 'approved')}
-                          className="bg-[#355E3B] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                      <td className="px-5 py-5 text-gray-700">
+                        <p>{application.qualification || '—'}</p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {application.institute || ''}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-5 text-gray-600">
+                        {formatDate(application.applied_at)}
+                      </td>
+
+                      <td className="px-5 py-5">
+                        <span
+                          className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${
+                            application.status === 'approved'
+                              ? 'bg-green-100 text-green-800'
+                              : application.status === 'rejected'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
                         >
-                          Approve
-                        </button>
+                          {application.status}
+                        </span>
+                      </td>
 
-                        <button
-                          disabled={busyId === application.id}
-                          onClick={() => updateStatus(application, 'rejected')}
-                          className="border border-red-300 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50"
-                        >
-                          Reject
-                        </button>
-                      </>
-                    )}
+                      <td className="px-5 py-5">
+                        {application.intern_id ? (
+                          <>
+                            <p className="font-bold text-[#355E3B]">
+                              {application.intern_id}
+                            </p>
+                            <p className="mt-1 text-xs text-gray-500">
+                              Deadline: {formatDate(application.portal_deadline_at)}
+                            </p>
+                          </>
+                        ) : (
+                          <span className="text-gray-400">Not issued</span>
+                        )}
+                      </td>
 
-                    {application.status === 'approved' && !application.intern_id && (
-                      <button
-                        disabled={busyId === application.id}
-                        onClick={() => issueOffer(application)}
-                        className="bg-[#355E3B] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-                      >
-                        {busyId === application.id ? 'Processing...' : 'Issue Offer & Create Intern ID'}
-                      </button>
-                    )}
+                      <td className="px-5 py-5">
+                        <div className="flex flex-wrap gap-2">
+                          {application.status === 'pending' && (
+                            <>
+                              <button
+                                onClick={() =>
+                                  updateApplicationStatus(application.id, 'approved')
+                                }
+                                disabled={busyId === application.id}
+                                className="rounded-md bg-green-700 px-3 py-2 text-xs font-bold text-white hover:bg-green-800 disabled:opacity-50"
+                              >
+                                Approve
+                              </button>
 
-                    {application.intern_id && (
-                      <span className="border border-[#D7E3D8] px-4 py-2 text-sm font-semibold text-[#355E3B]">
-                        Intern ID Created
-                      </span>
-                    )}
-                  </div>
-                </article>
-              ))}
+                              <button
+                                onClick={() =>
+                                  updateApplicationStatus(application.id, 'rejected')
+                                }
+                                disabled={busyId === application.id}
+                                className="rounded-md bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+
+                          {application.status === 'approved' &&
+                            !application.offer_letter_issued_at && (
+                              <button
+                                onClick={() => issueOffer(application.id)}
+                                disabled={busyId === application.id}
+                                className="rounded-md bg-[#355E3B] px-3 py-2 text-xs font-bold text-white hover:bg-[#24452B] disabled:opacity-50"
+                              >
+                                {busyId === application.id
+                                  ? 'Processing...'
+                                  : 'Issue Offer'}
+                              </button>
+                            )}
+
+                          {application.offer_letter_issued_at && (
+                            <span className="text-xs font-semibold text-green-700">
+                              Offer Issued
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
+
+          <div className="border-t border-gray-100 px-5 py-4 text-xs text-gray-500">
+            Showing {filteredApplications.length} of {applications.length} applications
+          </div>
         </section>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
