@@ -1,4 +1,4 @@
-
+import AdminDashboard from './components/AdminDashboard';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
@@ -52,7 +52,8 @@ function Logo() {
 
 /* ================= HEADER ================= */
 
-function Header() {
+
+function Header({ onPortalClick }: { onPortalClick: () => void }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState('home');
 
@@ -89,10 +90,11 @@ function Header() {
               )}
             </a>
           ))}
-          <a href="#portal"
+
+          <button onClick={onPortalClick}
             className="ml-3 bg-[#355E3B] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#24452A]">
             Internship Portal
-          </a>
+          </button>
         </nav>
 
         <button className="text-[#355E3B] lg:hidden"
@@ -108,18 +110,28 @@ function Header() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden border-t border-[#355E3B]/10 bg-white px-5 pb-4 lg:hidden">
-            {[...nav, ['Internship Portal', 'portal']].map(([label, id]) => (
+
+            {nav.map(([label, id]) => (
               <a key={id} href={`#${id}`} onClick={() => setOpen(false)}
                 className="block px-3 py-3 font-semibold text-[#355E3B] hover:bg-[#F1F6F0]">
                 {label}
               </a>
             ))}
+
+            <button onClick={() => {
+              setOpen(false);
+              onPortalClick();
+            }}
+              className="mt-2 w-full bg-[#355E3B] px-4 py-3 text-left font-bold text-white">
+              Internship Portal
+            </button>
           </motion.nav>
         )}
       </AnimatePresence>
     </header>
   );
 }
+
 
 /* ================= HORIZONTAL HERO ALERT ================= */
 
