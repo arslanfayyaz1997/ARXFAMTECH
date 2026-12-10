@@ -1,3 +1,4 @@
+import { supabase } from './lib/supabase';
 import AdminDashboard from './components/AdminDashboard';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -465,6 +466,7 @@ const initialApplication: ApplicationData = {
   source: '', question: ''
 };
 
+
 function Apply() {
   const [step, setStep] = useState(0);
   const [data, setData] = useState<ApplicationData>(initialApplication);
@@ -502,32 +504,56 @@ function Apply() {
       return;
     }
 
-    if (!CONFIG.applyEndpoint) {
-      setMessage('The application form is ready, but submissions are not connected yet. Please connect the form endpoint in config.ts before publishing.');
-      return;
-    }
-
     setBusy(true);
     setMessage('');
 
     try {
-      const response = await fetch(CONFIG.applyEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...data,
-          formName: 'ARSFAMTECH Internship Program 2027',
-          internshipDuration: '2 weeks'
-        })
-      });
+      const { data: result, error } = await supabase.rpc(
+        'submit_website_application',
+        {
+          p_full_name: data.fullName.trim(),
+          p_email: data.email.trim().toLowerCase(),
+          p_whatsapp: data.whatsapp.trim(),
+          p_city: data.city.trim(),
+          p_gender: data.gender,
+          p_qualification: data.qualification,
+          p_institute: data.institute.trim(),
+          p_current_status: data.status,
+          p_program: data.program,
+          p_duration: data.duration,
+          p_fee_agreement: data.feeAgreement,
+          p_github: data.github.trim(),
+          p_linkedin: data.linkedin.trim(),
+          p_laptop: data.laptop,
+          p_question: data.question.trim()
+        }
+      );
 
-      if (!response.ok) throw new Error('Submission failed');
+      if (error) {
+        console.error('Supabase application error:', error);
+        throw error;
+      }
 
-      setMessage('Your application has been submitted successfully. Thank you for applying!');
+      const application = Array.isArray(result) ? result[0] : result;
+
+      if (!application?.generated_intern_id) {
+        throw new Error('Application saved, but Intern ID could not be retrieved.');
+      }
+
+      setMessage(
+        `Application submitted successfully! Your Intern ID is ${application.generated_intern_id}. Please save this ID for future reference.`
+      );
+
       setData(initialApplication);
       setStep(0);
-    } catch {
-      setMessage('We could not submit your application right now. Please try again.');
+
+    } catch (error) {
+      console.error('Application submission failed:', error);
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'We could not submit your application. Please try again.'
+      );
     } finally {
       setBusy(false);
     }
