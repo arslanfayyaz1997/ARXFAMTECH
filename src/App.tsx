@@ -95,6 +95,13 @@ function Header({ onPortalClick }: { onPortalClick: () => void }) {
             </a>
           ))}
 
+          <a
+            href="/verify-documents"
+            className="relative px-3 py-2 text-sm font-semibold text-slate-600 transition hover:text-[#355E3B]"
+          >
+            Verify Documents
+          </a>
+
           <button onClick={onPortalClick}
             className="ml-3 bg-[#355E3B] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#24452A]">
             Internship Portal
@@ -121,6 +128,14 @@ function Header({ onPortalClick }: { onPortalClick: () => void }) {
                 {label}
               </a>
             ))}
+
+            <a
+              href="/verify-documents"
+              onClick={() => setOpen(false)}
+              className="block px-3 py-3 font-semibold text-[#355E3B] hover:bg-[#F1F6F0]"
+            >
+              Verify Documents
+            </a>
 
             <button onClick={() => {
               setOpen(false);
@@ -1505,8 +1520,9 @@ function Footer() {
         ])}
 
         {column('Resources', [
-          ['Internship Portal', '#portal'], ['FAQs', '#how'],
-          ['Privacy Policy', '#portal'], ['Terms & Conditions', '#portal']
+          ['Internship Portal', '#portal'], ['Verify Documents', '/verify-documents'],
+          ['FAQs', '#how'], ['Privacy Policy', '#portal'],
+          ['Terms & Conditions', '#portal']
         ])}
 
         {column('Connect', [
@@ -1546,7 +1562,13 @@ export default function App() {
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
 // PUBLIC DOCUMENT VERIFICATION PAGE
-if (window.location.pathname.replace(/\/+$/, '') === '/verify') {
+const currentPath = window.location.pathname.replace(/\/+$/, '');
+
+if (
+  currentPath === '/verify-documents' ||
+  currentPath === '/verify' ||
+  currentPath === '/docverify'
+) {
   return <VerifyPage />;
 }
   // INTERN / ADMIN LOGIN SCREEN
