@@ -1,10 +1,9 @@
-
 import { useState } from 'react';
 
 interface PortalLoginProps {
   onBack: () => void;
   onAdminLogin: () => void;
-  onInternLogin: (email: string, internId: string) => void;
+  onInternLogin: (email: string, internId: string) => Promise<void>;
 }
 
 export default function PortalLogin({
@@ -14,11 +13,32 @@ export default function PortalLogin({
 }: PortalLoginProps) {
   const [email, setEmail] = useState('');
   const [internId, setInternId] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (loading) return;
+
+    setLoading(true);
+    setError('');
+
+    try {
+      await onInternLogin(email.trim().toLowerCase(), internId.trim());
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Login failed. Please check your details and try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F8F4] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-
         <button
           onClick={onBack}
           className="mb-6 text-sm font-semibold text-[#355E3B] hover:underline"
@@ -27,7 +47,6 @@ export default function PortalLogin({
         </button>
 
         <div className="bg-white rounded-3xl shadow-xl border border-[#E2EAE0] p-8">
-
           <div className="text-center mb-8">
             <div className="w-16 h-16 rounded-2xl bg-[#EAF2E8] flex items-center justify-center mx-auto mb-4">
               <span className="text-3xl">✦</span>
@@ -42,13 +61,7 @@ export default function PortalLogin({
             </p>
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onInternLogin(email.trim(), internId.trim());
-            }}
-            className="space-y-5"
-          >
+          <form onSubmit={handleLogin} className="space-y-5">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Registered Email
@@ -57,6 +70,7 @@ export default function PortalLogin({
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your registered email"
@@ -72,6 +86,7 @@ export default function PortalLogin({
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={internId}
                 onChange={(e) => setInternId(e.target.value)}
                 placeholder="Example: ARS-2026-000001"
@@ -79,11 +94,21 @@ export default function PortalLogin({
               />
             </div>
 
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {error}
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#355E3B] hover:bg-[#24452A] text-white font-semibold py-3.5 transition"
+              disabled={loading}
+              className="w-full rounded-xl bg-[#355E3B] hover:bg-[#24452A] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 transition"
             >
-              Intern Login →
+              {loading ? 'Verifying Details...' : 'Intern Login →'}
             </button>
           </form>
 
@@ -96,7 +121,8 @@ export default function PortalLogin({
 
           <button
             onClick={onAdminLogin}
-            className="w-full rounded-xl border border-[#355E3B] text-[#355E3B] hover:bg-[#EAF2E8] font-semibold py-3 transition"
+            disabled={loading}
+            className="w-full rounded-xl border border-[#355E3B] text-[#355E3B] hover:bg-[#EAF2E8] disabled:opacity-60 font-semibold py-3 transition"
           >
             Admin Login
           </button>
@@ -104,7 +130,6 @@ export default function PortalLogin({
           <p className="text-center text-xs text-gray-400 mt-7">
             ARSFAMTECH · Learn. Build. Innovate.
           </p>
-
         </div>
       </div>
     </div>
