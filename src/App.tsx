@@ -1235,20 +1235,16 @@ export default function App() {
   >('website');
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
-  const [loginError, setLoginError] = useState('');
-  const [loggingOut, setLoggingOut] = useState(false);
 
   // INTERN / ADMIN LOGIN SCREEN
   if (portalView === 'login') {
     return (
       <PortalLogin
         onBack={() => {
-          setLoginError('');
           setPortalView('website');
         }}
         onAdminLogin={() => setPortalView('admin')}
         onInternLogin={async (email, internId) => {
-          setLoginError('');
 
           const { data, error } = await supabase.functions.invoke(
             'intern-login',
@@ -1290,15 +1286,6 @@ export default function App() {
     );
   }
 
-  // ADMIN DASHBOARD
-  if (portalView === 'admin') {
-    return (
-      <AdminDashboard
-        onBack={() => setPortalView('login')}
-      />
-    );
-  }
-
  
   // ADMIN DASHBOARD
   if (portalView === 'admin') {
@@ -1312,18 +1299,14 @@ export default function App() {
   // INTERN DASHBOARD
   if (portalView === 'intern' && internInfo) {
     const handleInternLogout = async () => {
-      setLoggingOut(true);
-
       const { error } = await supabase.auth.signOut();
 
       if (error) {
         console.error('Logout error:', error);
-        setLoggingOut(false);
         return;
       }
 
       setInternInfo(null);
-      setLoggingOut(false);
       setPortalView('login');
     };
 
