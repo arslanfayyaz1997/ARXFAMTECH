@@ -1,5 +1,6 @@
 import { supabase } from './lib/supabase';
 import AdminDashboard from './components/AdminDashboard';
+import PortalLogin from './components/PortalLogin';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
@@ -1220,30 +1221,59 @@ function Footer() {
 }
 
 /* ================= MAIN APP ================= */
-
 export default function App() {
-  const [showPortal, setShowPortal] = useState(false);
+  const [portalView, setPortalView] = useState<
+    'website' | 'login' | 'admin'
+  >('website');
 
-  if (showPortal) {
+  // INTERN / ADMIN LOGIN SCREEN
+  if (portalView === 'login') {
     return (
-      <AdminDashboard onBack={() => setShowPortal(false)} />
+      <PortalLogin
+        onBack={() => setPortalView('website')}
+
+        onAdminLogin={() => setPortalView('admin')}
+
+        onInternLogin={(email, internId) => {
+          alert(
+            'Intern login backend abhi connect nahi hua. Email: ' +
+            email +
+            ' | Intern ID: ' +
+            internId
+          );
+        }}
+      />
     );
   }
 
+  // ADMIN DASHBOARD
+  if (portalView === 'admin') {
+    return (
+      <AdminDashboard
+        onBack={() => setPortalView('login')}
+      />
+    );
+  }
+
+  // PUBLIC WEBSITE
   return (
     <>
       <style>{`
         html { scroll-behavior: smooth; }
         body { margin: 0; }
+
         #root :where(button, a, input, select, textarea, article, [class*="rounded-"]) {
           border-radius: 0 !important;
         }
+
         @media (prefers-reduced-motion: reduce) {
           html { scroll-behavior: auto; }
         }
       `}</style>
 
-      <Header onPortalClick={() => setShowPortal(true)} />
+      <Header
+        onPortalClick={() => setPortalView('login')}
+      />
 
       <main
         className="min-h-screen"
