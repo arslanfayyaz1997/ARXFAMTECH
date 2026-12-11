@@ -211,8 +211,13 @@ export default function AdminDashboard({ onBack }: Props) {
     const { data, error: functionError } = await supabase.functions.invoke('issue-offer', { body: { application_id: applicationId } });
     if (functionError) setError(functionError.message || 'Could not issue offer.');
     else if (data?.error) setError(data.error);
-    else { setMessage(`Offer issued. Intern ID: ${data?.intern_id || 'Already assigned'}. Email delivery must be confirmed in Email Logs.`); await loadApplications(); }
-    setBusyId(null);
+    else if (!data?.success) {
+  setError(data?.message || 'Could not issue offer.');
+} else {
+  setMessage(`Offer issued. Intern ID: ${data?.intern?.intern_id || data?.intern_id || 'Already assigned'}.`);
+  await loadApplications();
+}
+setBusyId(null);
   };
 
   const formatDate = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
