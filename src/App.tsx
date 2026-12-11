@@ -469,97 +469,76 @@ const initialApplication: ApplicationData = {
 };
 
 
-function Apply() {
-  const [step, setStep] = useState(0);
-  const [data, setData] = useState<ApplicationData>(initialApplication);
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  const update = (key: keyof ApplicationData, value: string | boolean) => {
-    setData(current => ({ ...current, [key]: value }));
-    setMessage('');
-  };
+const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
 
-  const stepValid = () => {
-    if (step === 0) return !!(data.fullName.trim() && data.email.trim() && data.whatsapp.trim() && data.city.trim() && data.gender);
-    if (step === 1) return !!(data.qualification && data.institute.trim() && data.status);
-    if (step === 2) return !!(data.program && data.duration === '2 weeks');
-    if (step === 3) return data.feeAgreement;
-    if (step === 4) return !!(data.laptop && data.source);
-    return true;
-  };
+  if (!stepValid()) {
+    setMessage('Please complete all required fields before submitting.');
+    return;
+  }
 
-  const next = () => {
-    if (!stepValid()) {
-      setMessage('Please complete all required fields in this section before continuing.');
-      return;
-    }
-    setMessage('');
-    setStep(current => Math.min(4, current + 1));
-  };
+  setBusy(true);
+  setMessage('');
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (!stepValid()) {
-      setMessage('Please complete all required fields before submitting.');
-      return;
-    }
-
-    setBusy(true);
-    setMessage('');
-
-    try {
-      const { data: result, error } = await supabase.rpc(
-        'submit_website_application',
-        {
-          p_full_name: data.fullName.trim(),
-          p_email: data.email.trim().toLowerCase(),
-          p_whatsapp: data.whatsapp.trim(),
-          p_city: data.city.trim(),
-          p_gender: data.gender,
-          p_qualification: data.qualification,
-          p_institute: data.institute.trim(),
-          p_current_status: data.status,
-          p_program: data.program,
-          p_duration: data.duration,
-          p_fee_agreement: data.feeAgreement,
-          p_github: data.github.trim(),
-          p_linkedin: data.linkedin.trim(),
-          p_laptop: data.laptop,
-          p_question: data.question.trim()
+  try {
+    const { data: result, error } = await supabase.functions.invoke(
+      'submit-application',
+      {
+        body: {
+          fullName: data.fullName.trim(),
+          email: data.email.trim().toLowerCase(),
+          whatsapp: data.whatsapp.trim(),
+          city: data.city.trim(),
+          gender: data.gender,
+          qualification: data.qualification,
+          institute: data.institute.trim(),
+          status: data.status,
+          program: data.program,
+          duration: data.duration,
+          feeAgreement: data.feeAgreement,
+          github: data.github.trim(),
+          linkedin: data.linkedin.trim(),
+          laptop: data.laptop,
+          source: data.source,
+          question: data.question.trim()
         }
-      );
-
-      if (error) {
-        console.error('Supabase application error:', error);
-        throw error;
       }
+    );
 
-      const application = Array.isArray(result) ? result[0] : result;
-
-      if (!application?.generated_intern_id) {
-        throw new Error('Application saved, but Intern ID could not be retrieved.');
-      }
-      setMessage(
-  'Your application has been successfully submitted to ARSFAMTECH. Our team will review your application and contact you regarding the next steps. Thank you for your interest in joining ARSFAMTECH!'
-
-      );
-
-      setData(initialApplication);
-      setStep(0);
-
-    } catch (error) {
-      console.error('Application submission failed:', error);
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'We could not submit your application. Please try again.'
-      );
-    } finally {
-      setBusy(false);
+    if (error) {
+      console.error('Application submission error:', error);
+      throw new Error(error.message || 'Application submission failed.');
     }
-  };
+
+    if (!result?.success) {
+      throw new Error(
+        result?.message || 'We could not submit your application.'
+      );
+    }
+
+    const internId = result.intern_id;
+
+    setMessage(
+      `Your application has been successfully submitted to ARSFAMTECH. Your Intern ID is ${internId}. Our team will review your application and contact you regarding the next steps.`
+    );
+
+    setData(initialApplication);
+    setStep(0);
+
+  } catch (error) {
+    console.error('Application submission failed:', error);
+
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : 'We could not submit your application. Please try again.'
+    );
+  } finally {
+    setBusy(false);
+  }
+};
+
 
   const formSteps = ['Personal Details', 'Education Details', 'Internship Selection', 'Fee & Payment Policy', 'Additional Information'];
 
