@@ -26,7 +26,10 @@ export default function PortalLogin({
     setLoading(true);
 
     try {
-      await onInternLogin(email.trim(), internId.trim());
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanInternId = internId.trim().toUpperCase();
+
+      await onInternLogin(cleanEmail, cleanInternId);
     } catch (err) {
       setError(
         err instanceof Error
@@ -95,7 +98,7 @@ export default function PortalLogin({
                 required
                 autoComplete="off"
                 value={internId}
-                onChange={(e) => setInternId(e.target.value)}
+                onChange={(e) => setInternId(e.target.value.toUpperCase())}
                 placeholder="Example: ARS-2026-000001"
                 disabled={loading}
                 className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10 disabled:bg-gray-100"
