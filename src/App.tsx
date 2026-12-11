@@ -451,96 +451,198 @@ function Internships() {
   );
 }
 
+
 /* ================= APPLICATION FORM ================= */
 
 type ApplicationData = {
-  fullName: string; email: string; whatsapp: string; city: string;
-  gender: string; qualification: string; institute: string; status: string;
-  program: string; duration: string; feeAgreement: boolean;
-  github: string; linkedin: string; laptop: string; source: string; question: string;
+  fullName: string;
+  email: string;
+  whatsapp: string;
+  city: string;
+  gender: string;
+  qualification: string;
+  institute: string;
+  status: string;
+  program: string;
+  duration: string;
+  feeAgreement: boolean;
+  github: string;
+  linkedin: string;
+  laptop: string;
+  source: string;
+  question: string;
 };
 
 const initialApplication: ApplicationData = {
-  fullName: '', email: '', whatsapp: '', city: '', gender: '',
-  qualification: '', institute: '', status: '',
-  program: tracks[0]?.n || '', duration: '2 weeks',
-  feeAgreement: false, github: '', linkedin: '', laptop: '',
-  source: '', question: ''
+  fullName: '',
+  email: '',
+  whatsapp: '',
+  city: '',
+  gender: '',
+  qualification: '',
+  institute: '',
+  status: '',
+  program: tracks[0]?.n || '',
+  duration: '2 weeks',
+  feeAgreement: false,
+  github: '',
+  linkedin: '',
+  laptop: '',
+  source: '',
+  question: ''
 };
 
+function Apply() {
+  const [data, setData] = useState<ApplicationData>(initialApplication);
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
 
+  const update = <K extends keyof ApplicationData>(
+    key: K,
+    value: ApplicationData[K]
+  ) => {
+    setData(previous => ({
+      ...previous,
+      [key]: value
+    }));
+    setMessage('');
+  };
 
-const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
-
-  if (!stepValid()) {
-    setMessage('Please complete all required fields before submitting.');
-    return;
-  }
-
-  setBusy(true);
-  setMessage('');
-
-  try {
-    const { data: result, error } = await supabase.functions.invoke(
-      'submit-application',
-      {
-        body: {
-          fullName: data.fullName.trim(),
-          email: data.email.trim().toLowerCase(),
-          whatsapp: data.whatsapp.trim(),
-          city: data.city.trim(),
-          gender: data.gender,
-          qualification: data.qualification,
-          institute: data.institute.trim(),
-          status: data.status,
-          program: data.program,
-          duration: data.duration,
-          feeAgreement: data.feeAgreement,
-          github: data.github.trim(),
-          linkedin: data.linkedin.trim(),
-          laptop: data.laptop,
-          source: data.source,
-          question: data.question.trim()
-        }
+  const stepValid = () => {
+    if (step === 0) {
+      if (
+        !data.fullName.trim() ||
+        !data.email.trim() ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim()) ||
+        !data.whatsapp.trim() ||
+        !data.city.trim() ||
+        !data.gender
+      ) {
+        setMessage('Please complete all personal details correctly.');
+        return false;
       }
-    );
-
-    if (error) {
-      console.error('Application submission error:', error);
-      throw new Error(error.message || 'Application submission failed.');
     }
 
-    if (!result?.success) {
-      throw new Error(
-        result?.message || 'We could not submit your application.'
+    if (step === 1) {
+      if (
+        !data.qualification ||
+        !data.institute.trim() ||
+        !data.status
+      ) {
+        setMessage('Please complete all education details.');
+        return false;
+      }
+    }
+
+    if (step === 2) {
+      if (!data.program || !data.duration) {
+        setMessage('Please select your internship program and duration.');
+        return false;
+      }
+    }
+
+    if (step === 3) {
+      if (!data.feeAgreement) {
+        setMessage('Please read and accept the internship fee policy.');
+        return false;
+      }
+    }
+
+    if (step === 4) {
+      if (!data.laptop || !data.source) {
+        setMessage('Please complete the required additional information.');
+        return false;
+      }
+    }
+
+    setMessage('');
+    return true;
+  };
+
+  const next = () => {
+    if (stepValid()) {
+      setStep(current => Math.min(4, current + 1));
+    }
+  };
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!stepValid()) return;
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      const { data: result, error } = await supabase.functions.invoke(
+        'submit-application',
+        {
+          body: {
+            fullName: data.fullName.trim(),
+            email: data.email.trim().toLowerCase(),
+            whatsapp: data.whatsapp.trim(),
+            city: data.city.trim(),
+            gender: data.gender,
+            qualification: data.qualification,
+            institute: data.institute.trim(),
+            status: data.status,
+            program: data.program,
+            duration: data.duration,
+            feeAgreement: data.feeAgreement,
+            github: data.github.trim(),
+            linkedin: data.linkedin.trim(),
+            laptop: data.laptop,
+            source: data.source,
+            question: data.question.trim()
+          }
+        }
       );
+
+      if (error) {
+        console.error('Application submission error:', error);
+        throw new Error(
+          'Application could not be submitted. Please try again later.'
+        );
+      }
+
+      if (!result?.success) {
+        throw new Error(
+          result?.message || 'We could not submit your application.'
+        );
+      }
+
+      const internId = result.intern_id;
+
+      setMessage(
+        internId
+          ? `Your application has been successfully submitted to ARSFAMTECH. Your Intern ID is ${internId}. Our team will review your application and contact you regarding the next steps.`
+          : 'Your application has been successfully submitted to ARSFAMTECH. Our team will review your application and contact you regarding the next steps.'
+      );
+
+      setData(initialApplication);
+      setStep(0);
+
+    } catch (error) {
+      console.error('Application submission failed:', error);
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.'
+      );
+    } finally {
+      setBusy(false);
     }
+  };
 
-    const internId = result.intern_id;
-
-    setMessage(
-      `Your application has been successfully submitted to ARSFAMTECH. Your Intern ID is ${internId}. Our team will review your application and contact you regarding the next steps.`
-    );
-
-    setData(initialApplication);
-    setStep(0);
-
-  } catch (error) {
-    console.error('Application submission failed:', error);
-
-    setMessage(
-      error instanceof Error
-        ? error.message
-        : 'We could not submit your application. Please try again.'
-    );
-  } finally {
-    setBusy(false);
-  }
-};
-
-
-  const formSteps = ['Personal Details', 'Education Details', 'Internship Selection', 'Fee & Payment Policy', 'Additional Information'];
+  const formSteps = [
+    'Personal Details',
+    'Education Details',
+    'Internship Selection',
+    'Fee & Payment Policy',
+    'Additional Information'
+  ];
 
   return (
     <section id="apply" className="bg-transparent px-5 py-20 md:py-24">
@@ -550,9 +652,11 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
           <span className="inline-flex border border-white/30 bg-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white">
             Your next step starts here
           </span>
+
           <h2 className="mt-4 font-display text-3xl font-extrabold text-white md:text-5xl">
             Apply for an Internship
           </h2>
+
           <p className="mt-4 text-sm leading-7 text-white/85 md:text-base">
             Take the first step towards practical experience. Complete your application accurately. Our team will review your details and contact shortlisted applicants.
           </p>
@@ -561,8 +665,15 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
         <div className="overflow-hidden border border-white/80 bg-white shadow-[0_24px_80px_rgba(24,59,34,0.14)]">
 
           <div className="bg-gradient-to-r from-[#24452A] via-[#355E3B] to-[#527653] px-6 py-7 text-white md:px-9">
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-white/75">ARSFAMTECH</p>
-            <h3 className="mt-2 font-display text-xl font-extrabold md:text-2xl">Internship Program 2027</h3>
+
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-white/75">
+              ARSFAMTECH
+            </p>
+
+            <h3 className="mt-2 font-display text-xl font-extrabold md:text-2xl">
+              Internship Program 2027
+            </h3>
+
             <p className="mt-2 max-w-2xl text-sm leading-6 text-white/85">
               Gain practical experience, develop in-demand technical skills, work on guided projects and build your professional portfolio through a remote internship.
             </p>
@@ -575,36 +686,56 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
 
             <div className="mt-6 flex items-center gap-2">
               {formSteps.map((item, index) => (
-                <div key={item} className={`h-1.5 flex-1 ${index <= step ? 'bg-white' : 'bg-white/25'}`} />
+                <div
+                  key={item}
+                  className={`h-1.5 flex-1 ${
+                    index <= step ? 'bg-white' : 'bg-white/25'
+                  }`}
+                />
               ))}
             </div>
 
             <div className="mt-3 flex justify-between gap-3 text-xs font-semibold text-white/80">
-              <span>Section {step + 1} of 5 · {formSteps[step]}</span>
-              <span>{Math.round(((step + 1) / 5) * 100)}% complete</span>
+              <span>
+                Section {step + 1} of 5 · {formSteps[step]}
+              </span>
+              <span>
+                {Math.round(((step + 1) / 5) * 100)}% complete
+              </span>
             </div>
           </div>
 
           <form onSubmit={onSubmit} className="p-6 md:p-9">
 
+            {/* STEP 1: PERSONAL DETAILS */}
+
             {step === 0 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Welcome to ARSFAMTECH!</h4>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                  Welcome to ARSFAMTECH!
+                </h4>
+
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   Start your professional journey with practical learning and guided technical projects.
                 </p>
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
+
                   <div className="bg-[#F4F8F4] p-4">
-                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">Program Details</p>
+                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">
+                      Program Details
+                    </p>
                     <p className="mt-2 text-sm leading-6 text-slate-700">
                       Duration: <strong>2 Weeks</strong><br />
                       Mode: <strong>100% Remote</strong><br />
                       Type: <strong>Unpaid Internship</strong>
                     </p>
                   </div>
+
                   <div className="bg-[#F4F8F4] p-4">
-                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">What You Will Gain</p>
+                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">
+                      What You Will Gain
+                    </p>
                     <p className="mt-2 text-sm leading-6 text-slate-700">
                       Practical project experience<br />
                       Technical skill development<br />
@@ -612,8 +743,11 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
                       Professional collaboration
                     </p>
                   </div>
+
                   <div className="bg-[#F4F8F4] p-4 sm:col-span-2">
-                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">Completion & Recognition</p>
+                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">
+                      Completion & Recognition
+                    </p>
                     <p className="mt-2 text-sm leading-6 text-slate-700">
                       Successfully completing the internship and fulfilling program requirements makes you eligible for an official Internship Completion Certificate. A Letter of Recommendation and Top Performer recognition may also be awarded according to performance and eligibility.
                     </p>
@@ -625,71 +759,176 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
                 </p>
 
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <label className={labelClass}>Full Name (As per Certificate) *
-                    <input className={field} value={data.fullName} onChange={e => update('fullName', e.target.value)} placeholder="Enter your full name" required />
+
+                  <label className={labelClass}>
+                    Full Name (As per Certificate) *
+                    <input
+                      className={field}
+                      value={data.fullName}
+                      onChange={e => update('fullName', e.target.value)}
+                      placeholder="Enter your full name"
+                      required
+                    />
                   </label>
-                  <label className={labelClass}>Email Address *
-                    <input className={field} type="email" value={data.email} onChange={e => update('email', e.target.value)} placeholder="you@example.com" required />
+
+                  <label className={labelClass}>
+                    Email Address *
+                    <input
+                      className={field}
+                      type="email"
+                      value={data.email}
+                      onChange={e => update('email', e.target.value)}
+                      placeholder="you@example.com"
+                      required
+                    />
                   </label>
-                  <label className={labelClass}>WhatsApp Number *
-                    <input className={field} type="tel" value={data.whatsapp} onChange={e => update('whatsapp', e.target.value)} placeholder="+92 3XX XXXXXXX" required />
+
+                  <label className={labelClass}>
+                    WhatsApp Number *
+                    <input
+                      className={field}
+                      type="tel"
+                      value={data.whatsapp}
+                      onChange={e => update('whatsapp', e.target.value)}
+                      placeholder="+92 3XX XXXXXXX"
+                      required
+                    />
                   </label>
-                  <label className={labelClass}>City *
-                    <input className={field} value={data.city} onChange={e => update('city', e.target.value)} placeholder="Your city" required />
+
+                  <label className={labelClass}>
+                    City *
+                    <input
+                      className={field}
+                      value={data.city}
+                      onChange={e => update('city', e.target.value)}
+                      placeholder="Your city"
+                      required
+                    />
                   </label>
-                  <label className={`${labelClass} sm:col-span-2`}>Gender *
-                    <select className={field} value={data.gender} onChange={e => update('gender', e.target.value)} required>
+
+                  <label className={`${labelClass} sm:col-span-2`}>
+                    Gender *
+                    <select
+                      className={field}
+                      value={data.gender}
+                      onChange={e => update('gender', e.target.value)}
+                      required
+                    >
                       <option value="">Select your gender</option>
-                      <option>Male</option><option>Female</option><option>Other</option>
+                      <option>Male</option>
+                      <option>Female</option>
+                      <option>Other</option>
                     </select>
                   </label>
                 </div>
               </div>
             )}
+
+            {/* STEP 2: EDUCATION DETAILS */}
 
             {step === 1 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Education Details</h4>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                  Education Details
+                </h4>
+
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   Please provide your educational information.
                 </p>
+
                 <div className="mt-6 grid gap-5">
-                  <label className={labelClass}>Highest Qualification *
-                    <select className={field} value={data.qualification} onChange={e => update('qualification', e.target.value)} required>
+
+                  <label className={labelClass}>
+                    Highest Qualification *
+                    <select
+                      className={field}
+                      value={data.qualification}
+                      onChange={e => update('qualification', e.target.value)}
+                      required
+                    >
                       <option value="">Select highest qualification</option>
-                      <option>Matric</option><option>Intermediate</option><option>Diploma</option><option>Bachelor's</option><option>M.Phil / PhD</option>
+                      <option>Matric</option>
+                      <option>Intermediate</option>
+                      <option>Diploma</option>
+                      <option>Bachelor's</option>
+                      <option>M.Phil / PhD</option>
                     </select>
                   </label>
-                  <label className={labelClass}>Institute / University Name *
-                    <input className={field} value={data.institute} onChange={e => update('institute', e.target.value)} placeholder="Enter institute or university name" required />
+
+                  <label className={labelClass}>
+                    Institute / University Name *
+                    <input
+                      className={field}
+                      value={data.institute}
+                      onChange={e => update('institute', e.target.value)}
+                      placeholder="Enter institute or university name"
+                      required
+                    />
                   </label>
-                  <label className={labelClass}>Current Status *
-                    <select className={field} value={data.status} onChange={e => update('status', e.target.value)} required>
+
+                  <label className={labelClass}>
+                    Current Status *
+                    <select
+                      className={field}
+                      value={data.status}
+                      onChange={e => update('status', e.target.value)}
+                      required
+                    >
                       <option value="">Select current status</option>
-                      <option>Student</option><option>Graduate</option><option>Other</option>
+                      <option>Student</option>
+                      <option>Graduate</option>
+                      <option>Other</option>
                     </select>
                   </label>
                 </div>
               </div>
             )}
 
+            {/* STEP 3: INTERNSHIP SELECTION */}
+
             {step === 2 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Internship Selection</h4>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                  Internship Selection
+                </h4>
+
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   Choose the program that best matches your interests and career goals.
                 </p>
+
                 <div className="mt-6 grid gap-5">
-                  <label className={labelClass}>Select Your Internship Program *
-                    <select className={field} value={data.program} onChange={e => update('program', e.target.value)} required>
-                      {tracks.map(track => <option key={track.n} value={track.n}>{track.n}</option>)}
+
+                  <label className={labelClass}>
+                    Select Your Internship Program *
+                    <select
+                      className={field}
+                      value={data.program}
+                      onChange={e => update('program', e.target.value)}
+                      required
+                    >
+                      {tracks.map(track => (
+                        <option key={track.n} value={track.n}>
+                          {track.n}
+                        </option>
+                      ))}
                     </select>
                   </label>
+
                   <div className="border border-[#D7E3D8] bg-[#F4F8F4] p-5">
-                    <p className="text-sm font-bold text-[#24452A]">Internship Duration *</p>
-                    <p className="mt-1 text-sm text-slate-600">All internship programs have a fixed duration of two weeks.</p>
+                    <p className="text-sm font-bold text-[#24452A]">
+                      Internship Duration *
+                    </p>
+
+                    <p className="mt-1 text-sm text-slate-600">
+                      All internship programs have a fixed duration of two weeks.
+                    </p>
+
                     <label className="mt-4 flex items-center gap-3 text-sm font-semibold text-[#24452A]">
-                      <input type="radio" checked={data.duration === '2 weeks'} onChange={() => update('duration', '2 weeks')} />
+                      <input
+                        type="radio"
+                        checked={data.duration === '2 weeks'}
+                        onChange={() => update('duration', '2 weeks')}
+                      />
                       2 weeks
                     </label>
                   </div>
@@ -697,74 +936,164 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
               </div>
             )}
 
+            {/* STEP 4: FEE POLICY */}
+
             {step === 3 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Internship Fee & Certification Policy</h4>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                  Internship Fee & Certification Policy
+                </h4>
+
                 <div className="mt-5 border border-[#D7E3D8] bg-[#F4F8F4] p-5 text-sm leading-7 text-slate-700">
-                  <p>ARSFAMTECH follows a completion-based certification process. Participants are required to clear the applicable internship fee after successfully completing their internship.</p>
-                  <p className="mt-3">Eligible participants will receive their Internship Completion Certificate after successful completion of assigned tasks and fulfillment of certification requirements.</p>
-                  <p className="mt-3">Letters of Recommendation and additional recognition are subject to program eligibility and performance.</p>
+                  <p>
+                    ARSFAMTECH follows a completion-based certification process. Participants are required to clear the applicable internship fee of PKR 300 after successfully completing their internship.
+                  </p>
+
+                  <p className="mt-3">
+                    Eligible participants will receive their Internship Completion Certificate after successful completion of assigned tasks and fulfillment of certification requirements.
+                  </p>
+
+                  <p className="mt-3">
+                    Letters of Recommendation and additional recognition are subject to program eligibility and performance.
+                  </p>
                 </div>
+
                 <label className="mt-6 flex cursor-pointer items-start gap-3 border border-[#D7E3D8] p-4 text-sm font-semibold leading-6 text-[#24452A]">
-                  <input className="mt-1 h-4 w-4 accent-[#355E3B]" type="checkbox" checked={data.feeAgreement} onChange={e => update('feeAgreement', e.target.checked)} />
-                  I understand and agree that the applicable internship fee must be cleared after successful completion to receive eligible certification documents. *
+                  <input
+                    className="mt-1 h-4 w-4 accent-[#355E3B]"
+                    type="checkbox"
+                    checked={data.feeAgreement}
+                    onChange={e => update('feeAgreement', e.target.checked)}
+                  />
+
+                  I understand and agree that the applicable internship fee of PKR 300 must be cleared after successful completion to receive eligible certification documents. *
                 </label>
               </div>
             )}
 
+            {/* STEP 5: ADDITIONAL INFORMATION */}
+
             {step === 4 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">Additional Information</h4>
+                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                  Additional Information
+                </h4>
+
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   A few final details will help us understand your resources and how you found our program.
                 </p>
+
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <label className={labelClass}>GitHub Profile Link
-                    <input className={field} type="url" value={data.github} onChange={e => update('github', e.target.value)} placeholder="https://github.com/username" />
+
+                  <label className={labelClass}>
+                    GitHub Profile Link
+                    <input
+                      className={field}
+                      type="url"
+                      value={data.github}
+                      onChange={e => update('github', e.target.value)}
+                      placeholder="https://github.com/username"
+                    />
                   </label>
-                  <label className={labelClass}>LinkedIn Profile Link
-                    <input className={field} type="url" value={data.linkedin} onChange={e => update('linkedin', e.target.value)} placeholder="https://linkedin.com/in/username" />
+
+                  <label className={labelClass}>
+                    LinkedIn Profile Link
+                    <input
+                      className={field}
+                      type="url"
+                      value={data.linkedin}
+                      onChange={e => update('linkedin', e.target.value)}
+                      placeholder="https://linkedin.com/in/username"
+                    />
                   </label>
-                  <label className={labelClass}>Do you have access to a laptop or computer? *
-                    <select className={field} value={data.laptop} onChange={e => update('laptop', e.target.value)} required>
-                      <option value="">Select an option</option><option>Yes</option><option>No</option>
+
+                  <label className={labelClass}>
+                    Do you have access to a laptop or computer? *
+                    <select
+                      className={field}
+                      value={data.laptop}
+                      onChange={e => update('laptop', e.target.value)}
+                      required
+                    >
+                      <option value="">Select an option</option>
+                      <option>Yes</option>
+                      <option>No</option>
                     </select>
                   </label>
-                  <label className={labelClass}>How did you hear about ARSFAMTECH? *
-                    <select className={field} value={data.source} onChange={e => update('source', e.target.value)} required>
+
+                  <label className={labelClass}>
+                    How did you hear about ARSFAMTECH? *
+                    <select
+                      className={field}
+                      value={data.source}
+                      onChange={e => update('source', e.target.value)}
+                      required
+                    >
                       <option value="">Select a source</option>
-                      <option>Facebook</option><option>Instagram</option><option>LinkedIn</option><option>WhatsApp</option><option>Friend / Referral</option>
+                      <option>Facebook</option>
+                      <option>Instagram</option>
+                      <option>LinkedIn</option>
+                      <option>WhatsApp</option>
+                      <option>Friend / Referral</option>
                     </select>
                   </label>
-                  <label className={`${labelClass} sm:col-span-2`}>Any Questions or Concerns?
-                    <textarea className={field} rows={4} value={data.question} onChange={e => update('question', e.target.value)} placeholder="Write your question here (optional)" />
+
+                  <label className={`${labelClass} sm:col-span-2`}>
+                    Any Questions or Concerns?
+                    <textarea
+                      className={field}
+                      rows={4}
+                      value={data.question}
+                      onChange={e => update('question', e.target.value)}
+                      placeholder="Write your question here (optional)"
+                    />
                   </label>
                 </div>
               </div>
             )}
 
+            {/* SUBMISSION MESSAGE */}
+
             {message && (
-              <p role="status" className="mt-5 border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+              <p
+                role="status"
+                className="mt-5 border border-[#D7E3D8] bg-[#F4F8F4] px-4 py-3 text-sm font-medium text-[#24452A]"
+              >
                 {message}
               </p>
             )}
 
+            {/* FORM NAVIGATION */}
+
             <div className="mt-8 flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <button type="button"
-                onClick={() => { setMessage(''); setStep(current => Math.max(0, current - 1)); }}
-                disabled={step === 0}
-                className="border border-[#D7E3D8] px-6 py-3 text-sm font-bold text-[#355E3B] transition hover:bg-[#F4F8F4] disabled:cursor-not-allowed disabled:opacity-40">
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage('');
+                  setStep(current => Math.max(0, current - 1));
+                }}
+                disabled={step === 0 || busy}
+                className="border border-[#D7E3D8] px-6 py-3 text-sm font-bold text-[#355E3B] transition hover:bg-[#F4F8F4] disabled:cursor-not-allowed disabled:opacity-40"
+              >
                 Back
               </button>
 
               {step < 4 ? (
-                <button type="button" onClick={next}
-                  className="bg-[#355E3B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#24452A]">
+                <button
+                  type="button"
+                  onClick={next}
+                  disabled={busy}
+                  className="bg-[#355E3B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#24452A] disabled:opacity-60"
+                >
                   Next Section <ChevronRight className="ml-2 inline" size={16} />
                 </button>
               ) : (
-                <button type="submit" disabled={busy}
-                  className="bg-[#355E3B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#24452A] disabled:opacity-60">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="bg-[#355E3B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#24452A] disabled:cursor-not-allowed disabled:opacity-60"
+                >
                   {busy ? 'Submitting...' : 'Submit Application'}
                 </button>
               )}
@@ -779,6 +1108,7 @@ const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     </section>
   );
 }
+
 
 /* ================= SERVICES ================= */
 
