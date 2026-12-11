@@ -1545,7 +1545,10 @@ export default function App() {
   >('website');
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
-
+// PUBLIC DOCUMENT VERIFICATION PAGE
+if (window.location.pathname.replace(/\/+$/, '') === '/verify') {
+  return <VerifyPage />;
+}
   // INTERN / ADMIN LOGIN SCREEN
   if (portalView === 'login') {
     return (
