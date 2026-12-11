@@ -1,4 +1,5 @@
-import { useState } from 'react';
+
+import { useState, type FormEvent } from 'react';
 
 interface PortalLoginProps {
   onBack: () => void;
@@ -16,15 +17,16 @@ export default function PortalLogin({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     if (loading) return;
 
-    setLoading(true);
     setError('');
+    setLoading(true);
 
     try {
-      await onInternLogin(email.trim().toLowerCase(), internId.trim());
+      await onInternLogin(email.trim(), internId.trim());
     } catch (err) {
       setError(
         err instanceof Error
@@ -39,7 +41,9 @@ export default function PortalLogin({
   return (
     <div className="min-h-screen bg-[#F5F8F4] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
+
         <button
+          type="button"
           onClick={onBack}
           className="mb-6 text-sm font-semibold text-[#355E3B] hover:underline"
         >
@@ -47,6 +51,7 @@ export default function PortalLogin({
         </button>
 
         <div className="bg-white rounded-3xl shadow-xl border border-[#E2EAE0] p-8">
+
           <div className="text-center mb-8">
             <div className="w-16 h-16 rounded-2xl bg-[#EAF2E8] flex items-center justify-center mx-auto mb-4">
               <span className="text-3xl">✦</span>
@@ -62,6 +67,7 @@ export default function PortalLogin({
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
+
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Registered Email
@@ -74,7 +80,8 @@ export default function PortalLogin({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your registered email"
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10"
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10 disabled:bg-gray-100"
               />
             </div>
 
@@ -90,7 +97,8 @@ export default function PortalLogin({
                 value={internId}
                 onChange={(e) => setInternId(e.target.value)}
                 placeholder="Example: ARS-2026-000001"
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10"
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10 disabled:bg-gray-100"
               />
             </div>
 
@@ -110,6 +118,7 @@ export default function PortalLogin({
             >
               {loading ? 'Verifying Details...' : 'Intern Login →'}
             </button>
+
           </form>
 
           <div className="relative my-7">
@@ -120,6 +129,7 @@ export default function PortalLogin({
           </div>
 
           <button
+            type="button"
             onClick={onAdminLogin}
             disabled={loading}
             className="w-full rounded-xl border border-[#355E3B] text-[#355E3B] hover:bg-[#EAF2E8] disabled:opacity-60 font-semibold py-3 transition"
@@ -130,6 +140,7 @@ export default function PortalLogin({
           <p className="text-center text-xs text-gray-400 mt-7">
             ARSFAMTECH · Learn. Build. Innovate.
           </p>
+
         </div>
       </div>
     </div>
