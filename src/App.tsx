@@ -1221,26 +1221,72 @@ function Footer() {
 }
 
 /* ================= MAIN APP ================= */
+
+type InternInfo = {
+  application_id: string;
+  full_name: string;
+  email: string;
+  intern_id: string;
+};
+
 export default function App() {
   const [portalView, setPortalView] = useState<
-    'website' | 'login' | 'admin'
+    'website' | 'login' | 'admin' | 'intern'
   >('website');
+
+  const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
+  const [loginError, setLoginError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // INTERN / ADMIN LOGIN SCREEN
   if (portalView === 'login') {
     return (
       <PortalLogin
-        onBack={() => setPortalView('website')}
+        onBack={() => {
+          setLoginError('');
+          setPortalView('website');
+        }}
 
         onAdminLogin={() => setPortalView('admin')}
 
         onInternLogin={async (email, internId) => {
-  alert(
-    'Intern login backend abhi connect nahi hua. Email: ' +
-    email +
-    ' | Intern ID: ' +
-    internId
+          setLoginError('');
+
+          const { data, error } = await supabase.functions.invoke(
+            'intern-login',
+            {
+              body: {
+                email: email.trim().toLowerCase(),
+                internId: internId.trim().toUpperCase()
+              }
+            }
           );
+
+          if (error) {
+            console.error('Intern login error:', error);
+            throw new Error(
+              'Login could not be completed. Please check your details and try again.'
+            );
+          }
+
+          if (!data?.success || !data?.session || !data?.intern) {
+            throw new Error(
+              data?.error || 'Invalid email or Intern ID.'
+            );
+          }
+
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token
+          });
+
+          if (sessionError) {
+            console.error('Session error:', sessionError);
+            throw new Error('Unable to establish your login session.');
+          }
+
+          setInternInfo(data.intern);
+          setPortalView('intern');
         }}
       />
     );
@@ -1252,6 +1298,98 @@ export default function App() {
       <AdminDashboard
         onBack={() => setPortalView('login')}
       />
+    );
+  }
+
+  // INTERN DASHBOARD - INITIAL CONNECTED SCREEN
+  if (portalView === 'intern' && internInfo) {
+    const handleInternLogout = async () => {
+      setLoggingOut(true);
+
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        console.error('Logout error:', error);
+        setLoggingOut(false);
+        return;
+      }
+
+      setInternInfo(null);
+      setLoggingOut(false);
+      setPortalView('login');
+    };
+
+    return (
+      <div className="min-h-screen bg-[#F1F6F0] text-[#183B22]">
+        <header className="border-b border-[#D7E3D8] bg-white px-5 py-4">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+            <Logo />
+
+            <button
+              onClick={handleInternLogout}
+              disabled={loggingOut}
+              className="bg-[#355E3B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#24452A] disabled:opacity-60"
+            >
+              {loggingOut ? 'Logging out...' : 'Logout'}
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-5xl px-5 py-12">
+          <div className="border border-[#D7E3D8] bg-white p-7 shadow-sm md:p-10">
+            <p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#527653]">
+              ARSFAMTECH INTERN PORTAL
+            </p>
+
+            <h1 className="mt-3 font-display text-3xl font-extrabold text-[#24452A]">
+              Welcome, {internInfo.full_name}!
+            </h1>
+
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              Your login was successful. Your intern account is now connected.
+            </p>
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+              <div className="border border-[#D7E3D8] bg-[#F4F8F4] p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#527653]">
+                  Intern Name
+                </p>
+                <p className="mt-2 font-bold text-[#24452A]">
+                  {internInfo.full_name}
+                </p>
+              </div>
+
+              <div className="border border-[#D7E3D8] bg-[#F4F8F4] p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#527653]">
+                  Intern ID
+                </p>
+                <p className="mt-2 font-bold text-[#24452A]">
+                  {internInfo.intern_id}
+                </p>
+              </div>
+
+              <div className="border border-[#D7E3D8] bg-[#F4F8F4] p-5 sm:col-span-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#527653]">
+                  Registered Email
+                </p>
+                <p className="mt-2 font-bold text-[#24452A]">
+                  {internInfo.email}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-8 border-l-4 border-[#355E3B] bg-[#F4F8F4] p-5">
+              <h2 className="font-bold text-[#24452A]">
+                Account Connected Successfully
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Your secure Supabase login session is active. The complete
+                internship dashboard modules will be connected separately.
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
     );
   }
 
