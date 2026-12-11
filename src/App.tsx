@@ -1298,7 +1298,17 @@ export default function App() {
       />
     );
   }
-================= MAIN APP ================= */
+
+ 
+  // ADMIN DASHBOARD
+  if (portalView === 'admin') {
+    return (
+      <AdminDashboard
+        onBack={() => setPortalView('login')}
+      />
+    );
+  }
+
   // INTERN DASHBOARD
   if (portalView === 'intern' && internInfo) {
     const handleInternLogout = async () => {
@@ -1368,5 +1378,3 @@ export default function App() {
     </>
   );
 }
-
-
