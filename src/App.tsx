@@ -1234,12 +1234,12 @@ export default function App() {
 
         onAdminLogin={() => setPortalView('admin')}
 
-        onInternLogin={(email, internId) => {
-          alert(
-            'Intern login backend abhi connect nahi hua. Email: ' +
-            email +
-            ' | Intern ID: ' +
-            internId
+        onInternLogin={async (email, internId) => {
+  alert(
+    'Intern login backend abhi connect nahi hua. Email: ' +
+    email +
+    ' | Intern ID: ' +
+    internId
           );
         }}
       />
