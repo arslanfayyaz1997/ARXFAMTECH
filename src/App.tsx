@@ -2,6 +2,7 @@ import { supabase } from './lib/supabase';
 import AdminDashboard from './components/AdminDashboard';
 import PortalLogin from './components/PortalLogin';
 import InternDashboard from './components/InternDashboard';
+import VerifyPage from './components/VerifyPage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
