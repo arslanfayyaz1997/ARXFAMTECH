@@ -65,11 +65,12 @@ export default function VerifyPage() {
     }
   };
 
-  useEffect(() => {
-    if (initialId && documents.some(item => item.id === initialType)) void verify();
-    // Run once for a QR link when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+useEffect(() => {
+  if (initialId) {
+    void verify();
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, []);
 
   return (
     <main className="min-h-screen bg-[#F4F7F3] px-4 py-10 text-[#183B22] sm:py-16">
