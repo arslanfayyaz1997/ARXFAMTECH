@@ -1334,8 +1334,8 @@ export default function InternDashboard({
             </div>
           </div>
           {projectInstructionsUrl ? (
-            <button type="button" onClick={() => downloadDocument(projectInstructionsUrl, `ARSFAMTECH-${intern.intern_id}-Final-Project-Guide.pdf`)} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#00A63C] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#008F34] active:scale-[0.99]">
-              <Download size={18} /> Download Project Instructions PDF
+            <button type="button" onClick={() => downloadDocument(projectInstructionsUrl, `ARSFAMTECH-${intern.intern_id}-Final-Project-Guide.pdf`)} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-none bg-[#355E3B] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#2D5032] disabled:opacity-60">
+              <Download size={18} /> Download Project
             </button>
           ) : (
             <div className="mt-5 rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">Your project guide is loading. Please refresh the portal if the download button does not appear.</div>
