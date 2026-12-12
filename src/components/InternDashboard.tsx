@@ -1,8 +1,9 @@
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import {
   Award,
+  ArrowLeft,
   Bell,
   BookOpen,
   CalendarDays,
@@ -202,7 +203,21 @@ export default function InternDashboard({
   intern,
   onLogout,
 }: InternDashboardProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const tabStorageKey = `arsfamtech:intern:last-tab:${intern.application_id}`;
+  const validTabs: Tab[] = ['overview', 'internship', 'mcq', 'project', 'payment', 'certificate'];
+  const getSavedTab = (): Tab => {
+    if (typeof window === 'undefined') return 'overview';
+    const hashTab = window.location.hash.replace('#intern-', '') as Tab;
+    if (validTabs.includes(hashTab)) return hashTab;
+    try {
+      const saved = window.localStorage.getItem(tabStorageKey) as Tab | null;
+      return saved && validTabs.includes(saved) ? saved : 'overview';
+    } catch {
+      return 'overview';
+    }
+  };
+  const [activeTab, setActiveTab] = useState<Tab>(getSavedTab);
+  const activeTabRef = useRef<Tab>(activeTab);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -418,8 +433,50 @@ export default function InternDashboard({
   ];
 
   const selectTab = (tab: Tab) => {
-    setActiveTab(tab);
+    if (tab !== activeTabRef.current) {
+      activeTabRef.current = tab;
+      setActiveTab(tab);
+      try { window.localStorage.setItem(tabStorageKey, tab); } catch { /* storage may be unavailable */ }
+      window.history.pushState({ arsFamtechInternPortal: true, internTab: tab }, '', `#intern-${tab}`);
+    }
     setMobileMenu(false);
+  };
+
+  // Keep dashboard sections in browser history. Back/Forward changes the section,
+  // never the authenticated portal session.
+  useEffect(() => {
+    const saved = getSavedTab();
+    activeTabRef.current = saved;
+    setActiveTab(saved);
+    try { window.localStorage.setItem(tabStorageKey, saved); } catch { /* storage may be unavailable */ }
+    window.history.replaceState({ ...(window.history.state || {}), arsFamtechInternPortal: true, internTab: saved }, '', `#intern-${saved}`);
+    window.history.pushState({ arsFamtechInternPortal: true, internTab: saved }, '', `#intern-${saved}`);
+
+    const handlePopState = (event: PopStateEvent) => {
+      const stateTab = event.state?.arsFamtechInternPortal ? event.state.internTab as Tab : null;
+      if (stateTab && validTabs.includes(stateTab)) {
+        activeTabRef.current = stateTab;
+        setActiveTab(stateTab);
+        try { window.localStorage.setItem(tabStorageKey, stateTab); } catch { /* storage may be unavailable */ }
+        return;
+      }
+      // Prevent browser Back from leaving the portal. The intern exits only via Logout.
+      const current = activeTabRef.current;
+      window.history.pushState({ arsFamtechInternPortal: true, internTab: current }, '', `#intern-${current}`);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+    // The identity and storage key remain fixed for this mounted dashboard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intern.application_id]);
+
+  const goBack = () => {
+    if (window.history.state?.arsFamtechInternPortal) {
+      window.history.back();
+    } else if (activeTabRef.current !== 'overview') {
+      selectTab('overview');
+    }
   };
 
   const handleLogout = async () => {
@@ -1318,6 +1375,14 @@ export default function InternDashboard({
                 aria-label="Open navigation"
               >
                 <Menu size={20} />
+              </button>
+              <button
+                onClick={goBack}
+                className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50"
+                aria-label="Go back to previous portal section"
+                title="Back"
+              >
+                <ArrowLeft size={18} />
               </button>
               <div>
                 <p className="text-sm font-bold text-slate-900">
