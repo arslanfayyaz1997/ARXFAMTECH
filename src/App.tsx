@@ -2,6 +2,7 @@ import { supabase } from './lib/supabase';
 import AdminDashboard from './components/AdminDashboard';
 import PortalLogin from './components/PortalLogin';
 import InternDashboard from './components/InternDashboard';
+import ApprovedInternExperiences from './components/ApprovedInternExperiences';
 import VerifyPage from './components/VerifyPage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -1271,7 +1272,7 @@ function How() {
     </section>
   );
 }
-
+<ApprovedInternExperiences />
 /* ================= FOUNDER ================= */
 
 function Founder() {
