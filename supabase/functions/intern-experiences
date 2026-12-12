@@ -1,108 +1,143 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const adminEmail = (Deno.env.get("ADMIN_EMAIL") ?? "").trim().toLowerCase();
+const db = createClient(supabaseUrl, serviceRoleKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
 });
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') return json({ success: false, error: 'Method not allowed.' }, 405);
+async function verifyIntern(email: string, internId: string, applicationId?: string) {
+  if (!email || !internId) throw new Error("Registered email and Intern ID are required.");
+  let query = db.from("applications").select("id, full_name, email, intern_id, program, status, certificate_eligible, certificate_status, certificate_issued_at").ilike("email", email.trim()).eq("intern_id", internId.trim());
+  if (applicationId) query = query.eq("id", applicationId);
+  const { data, error } = await query.maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Intern details could not be verified. Check your registered email and Intern ID.");
+  return data;
+}
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+async function verifyAdmin(req: Request) {
+  if (!adminEmail) throw new Error("Server setup incomplete: ADMIN_EMAIL secret is missing.");
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!token) throw new Error("Admin sign-in is required.");
+  const { data, error } = await db.auth.getUser(token);
+  if (error || !data.user) throw new Error("Admin session is invalid or expired.");
+  if ((data.user.email ?? "").toLowerCase() !== adminEmail) {
+    throw new Error("You are not authorized to manage intern experiences.");
+  }
+  return data.user;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   try {
     const body = await req.json();
-    const action = String(body.action || '');
+    const action = String(body.action ?? "");
 
-    if (['submit', 'get_own', 'delete_own'].includes(action)) {
-      const applicationId = String(body.application_id || '');
-      const email = String(body.email || '').trim().toLowerCase();
-      const internId = String(body.intern_id || '').trim();
-      if (!applicationId || !email || !internId) return json({ success: false, error: 'Intern identity is incomplete.' }, 400);
+    if (action === "public_list") {
+      const { data, error } = await db
+        .from("intern_experiences")
+        .select("id, full_name, intern_id, program, message, submitted_at")
+        .eq("status", "approved")
+        .eq("consent_public", true)
+        .order("submitted_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return json({ success: true, reviews: data ?? [] });
+    }
 
-      const { data: app, error: appError } = await admin.from('applications')
-        .select('id,full_name,email,intern_id,program')
-        .eq('id', applicationId).ilike('email', email).eq('intern_id', internId).maybeSingle();
-      if (appError) throw appError;
-      if (!app) return json({ success: false, error: 'Intern identity could not be verified.' }, 403);
-
-      const { data: payment, error: paymentError } = await admin.from('payments')
-        .select('id,status').eq('application_id', applicationId).eq('status', 'approved')
-        .order('reviewed_at', { ascending: false }).limit(1).maybeSingle();
-      if (paymentError) throw paymentError;
-      if (!payment) return json({ success: false, error: 'You can share your experience after your payment is approved.' }, 403);
-
-      if (action === 'get_own') {
-        const { data, error } = await admin.from('intern_experiences').select('*').eq('application_id', applicationId).maybeSingle();
-        if (error) throw error;
-        return json({ success: true, experience: data || null });
-      }
-      if (action === 'delete_own') {
-        const { error } = await admin.from('intern_experiences').delete().eq('application_id', applicationId);
-        if (error) throw error;
-        return json({ success: true });
-      }
-
-      const message = String(body.message || '').trim();
+    if (action === "submit") {
+      const intern = await verifyIntern(body.email, body.intern_id, body.application_id);
+      const message = String(body.message ?? "").trim();
       const consent = body.consent_public === true;
-      if (message.length < 10 || message.length > 3000) return json({ success: false, error: 'Message must contain 10 to 3000 characters.' }, 400);
-      const { data, error } = await admin.from('intern_experiences').upsert({
-        application_id: applicationId,
-        full_name: app.full_name,
-        intern_id: app.intern_id,
-        program: app.program,
+      if (message.length < 10 || message.length > 2000) {
+        return json({ error: "Review must be between 10 and 2000 characters." }, 400);
+      }
+
+      // Allow reviews only after certificate eligibility has been reached.
+      if (intern.certificate_eligible !== true && !intern.certificate_issued_at) {
+        return json({ error: "You can share your experience after becoming eligible for your certificate." }, 403);
+      }
+
+      const { data: existing, error: findError } = await db
+        .from("intern_experiences")
+        .select("id")
+        .eq("application_id", intern.id)
+        .maybeSingle();
+      if (findError) throw findError;
+
+      const values = {
+        application_id: intern.id,
+        full_name: intern.full_name,
+        intern_id: intern.intern_id,
+        program: intern.program,
         message,
         consent_public: consent,
-        status: 'pending',
+        status: "pending",
         submitted_at: new Date().toISOString(),
         reviewed_at: null,
-      }, { onConflict: 'application_id' }).select('*').single();
-      if (error) throw error;
-      return json({ success: true, experience: data });
+      };
+
+      const result = existing
+        ? await db.from("intern_experiences").update(values).eq("id", existing.id).select("id, status").single()
+        : await db.from("intern_experiences").insert(values).select("id, status").single();
+      if (result.error) throw result.error;
+      return json({ success: true, review: result.data, message: "Your experience has been submitted for admin review." });
     }
 
-    if (action === 'list_public') {
-      const { data, error } = await admin.from('intern_experiences')
-        .select('id,full_name,intern_id,program,message,submitted_at')
-        .eq('status', 'approved').eq('consent_public', true)
-        .order('reviewed_at', { ascending: false }).limit(100);
+    if (action === "delete") {
+      const intern = await verifyIntern(body.email, body.intern_id, body.application_id);
+      const { error } = await db.from("intern_experiences").delete().eq("application_id", intern.id);
       if (error) throw error;
-      return json({ success: true, experiences: data || [] });
+      return json({ success: true, message: "Your review has been deleted." });
     }
 
-    // Admin-only actions require a valid Supabase Auth session and profiles.role=admin.
-    const authHeader = req.headers.get('Authorization') || '';
-    const token = authHeader.replace(/^Bearer\s+/i, '');
-    if (!token) return json({ success: false, error: 'Admin authentication required.' }, 401);
-    const { data: userData, error: userError } = await admin.auth.getUser(token);
-    if (userError || !userData.user) return json({ success: false, error: 'Invalid admin session.' }, 401);
-    const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle();
-    if (profileError) throw profileError;
-    if (profile?.role !== 'admin') return json({ success: false, error: 'Admin access required.' }, 403);
+    if (action === "admin_list") {
+      await verifyAdmin(req);
+      const { data, error } = await db
+        .from("intern_experiences")
+        .select("id, application_id, full_name, intern_id, program, message, consent_public, status, submitted_at, reviewed_at")
+        .order("submitted_at", { ascending: false });
+      if (error) throw error;
+      return json({ success: true, reviews: data ?? [] });
+    }
 
-    if (action === 'list_admin') {
-      const { data, error } = await admin.from('intern_experiences').select('*').order('submitted_at', { ascending: false }).limit(500);
+    if (action === "admin_review") {
+      await verifyAdmin(req);
+      const reviewId = String(body.review_id ?? "");
+      const status = String(body.status ?? "");
+      if (!reviewId || !["approved", "rejected"].includes(status)) {
+        return json({ error: "A valid review_id and approved/rejected status are required." }, 400);
+      }
+      const { data, error } = await db
+        .from("intern_experiences")
+        .update({ status, reviewed_at: new Date().toISOString() })
+        .eq("id", reviewId)
+        .select("id, status, reviewed_at")
+        .single();
       if (error) throw error;
-      return json({ success: true, experiences: data || [] });
+      return json({ success: true, review: data });
     }
-    if (action === 'review') {
-      const id = String(body.id || '');
-      const status = String(body.status || '');
-      if (!id || !['approved', 'rejected'].includes(status)) return json({ success: false, error: 'Invalid review request.' }, 400);
-      const { data, error } = await admin.from('intern_experiences').update({ status, reviewed_at: new Date().toISOString() }).eq('id', id).select('*').single();
-      if (error) throw error;
-      return json({ success: true, experience: data });
-    }
-    return json({ success: false, error: 'Unknown action.' }, 400);
+
+    return json({ error: "Unknown action." }, 400);
   } catch (error) {
-    console.error('intern-experiences error:', error);
-    return json({ success: false, error: error instanceof Error ? error.message : 'Unexpected server error.' }, 500);
+    const message = error instanceof Error ? error.message : "Unexpected server error.";
+    return json({ error: message }, 400);
   }
 });
