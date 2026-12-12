@@ -314,9 +314,22 @@ export default function InternDashboard({
         .eq('id', intern.application_id)
         .maybeSingle();
 
-      if (appResult.error) throw appResult.error;
+      // Fetch authoritative state first. This endpoint uses the verified intern
+      // identity and service role, so desktop/mobile RLS differences cannot
+      // hide a passed MCQ or an existing project submission.
+      let serverState: any = null;
+      try {
+        const { data: stateData, error: stateError } = await supabase.functions.invoke('generate-project', {
+          body: { action: 'get-state', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+        });
+        if (stateError) throw stateError;
+        if (stateData?.success) serverState = stateData;
+      } catch (stateError) {
+        console.error('Could not load authoritative intern progress:', stateError);
+      }
 
-      const app = appResult.data as Application | null;
+      if (appResult.error && !serverState?.application) throw appResult.error;
+      const app = (serverState?.application || appResult.data) as Application | null;
       setApplication(app);
 
       const [projectResult, paymentResult, certificateResult, mcqResult] =
@@ -360,13 +373,13 @@ export default function InternDashboard({
         ]);
 
       // Project data is resolved below through the secure server endpoint as well.
-      setPayment(paymentResult.error ? null : paymentResult.data as Payment | null);
+      setPayment(serverState ? serverState.payment as Payment | null : paymentResult.error ? null : paymentResult.data as Payment | null);
       setCertificate(
-        certificateResult.error
+        serverState ? serverState.certificate as Certificate | null : certificateResult.error
           ? null
           : certificateResult.data as Certificate | null
       );
-      const loadedAttempts = mcqResult.error ? [] : (mcqResult.data as McqAttempt[] || []);
+      const loadedAttempts = serverState ? (serverState.attempts as McqAttempt[] || []) : mcqResult.error ? [] : (mcqResult.data as McqAttempt[] || []);
       setAttempts(loadedAttempts);
       // Restore the pass state from the server record if the intern opens the portal on another device.
       const passedAttemptIndex = loadedAttempts.findIndex((item) =>
@@ -406,14 +419,14 @@ export default function InternDashboard({
           ? await resolveStorageUrl('offer-letters', app.offer_letter_path)
           : null
       );
-      const loadedCertificate = certificateResult.error ? null : certificateResult.data as Certificate | null;
+      const loadedCertificate = serverState ? serverState.certificate as Certificate | null : certificateResult.error ? null : certificateResult.data as Certificate | null;
       const certificateIsIssued = Boolean(loadedCertificate && ['issued', 'approved', 'completed'].includes((loadedCertificate.status || '').toLowerCase()));
       setCertificatePreviewUrl(
         certificateIsIssued && loadedCertificate?.pdf_url
           ? await resolveStorageUrl('certificates', loadedCertificate.pdf_url)
           : null
       );
-      let loadedProject: InternProject | null = projectResult.error ? null : projectResult.data as InternProject | null;
+      let loadedProject: InternProject | null = serverState ? serverState.project as InternProject | null : projectResult.error ? null : projectResult.data as InternProject | null;
       let projectGuideUrl: string | null = null;
       // Always ask the service-role endpoint for the assigned project. This also
       // recovers the project row when browser RLS hides it from the direct query.
