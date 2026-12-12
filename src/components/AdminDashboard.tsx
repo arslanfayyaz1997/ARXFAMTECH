@@ -152,7 +152,7 @@ export default function AdminDashboard({ onBack }: Props) {
     if (!project.submission_pdf_path) { setError('Intern ka submitted PDF record nahi mila.'); return; }
     const feedback = decision === 'rejected' ? window.prompt('Intern ko correction ke liye feedback likhein:') : 'Your project has been reviewed and approved by the ARSFAMTECH team.';
     if (decision === 'rejected' && feedback === null) return;
-    if (decision === 'rejected' && !feedback.trim()) { setError('Reject karne se pehle feedback likhna zaroori hai.'); return; }
+    if (decision === 'rejected' && !(feedback ?? '').trim()) { setError('Reject karne se pehle feedback likhna zaroori hai.'); return; }
     if (!window.confirm(`Is project ko ${decision === 'approved' ? 'approve' : 'reject'} karna hai?`)) return;
     setBusyId(project.id); setError(''); setMessage('');
     const { error: updateError } = await supabase.from('intern_projects').update({ status: decision, reviewed_at: new Date().toISOString(), admin_feedback: feedback }).eq('id', project.id);
@@ -165,7 +165,7 @@ export default function AdminDashboard({ onBack }: Props) {
     if (!payment.proof_file_path) { setError('Payment proof file missing hai.'); return; }
     const notes = decision === 'rejected' ? window.prompt('Payment reject karne ki wajah / correction note likhein:') : 'Payment proof verified and approved by ARSFAMTECH.';
     if (decision === 'rejected' && notes === null) return;
-    if (decision === 'rejected' && !notes.trim()) { setError('Reject karne ke liye reason likhna zaroori hai.'); return; }
+    if (decision === 'rejected' && !(notes ?? '').trim()) { setError('Reject karne ke liye reason likhna zaroori hai.'); return; }
     if (!window.confirm(`Payment ko ${decision === 'approved' ? 'approve' : 'reject'} karna hai?`)) return;
     setBusyId(payment.id); setError(''); setMessage('');
     const { error: updateError } = await supabase.from('payments').update({ status: decision, reviewed_at: new Date().toISOString(), admin_notes: notes }).eq('id', payment.id);
