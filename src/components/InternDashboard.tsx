@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   Clock3,
   CreditCard,
+  Copy,
   Download,
   FileCheck,
   FileText,
@@ -553,7 +554,29 @@ export default function InternDashboard({
     { id: 'certificate' as Tab, label: 'Certificate', icon: Award },
   ];
 
+  // Interns can access the overview and exactly one active workflow stage.
+  // Stage changes are based on saved admin approvals, not on navigation clicks.
+  const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
+    Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+  );
+  const projectApprovedForAccess = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
+  const paymentApprovedForAccess = (payment?.status || '').toLowerCase() === 'approved';
+  const currentStageTab: Tab = !application?.offer_letter_issued_at
+    ? 'internship'
+    : !assessmentPassed
+      ? 'mcq'
+      : !projectApprovedForAccess
+        ? 'project'
+        : !paymentApprovedForAccess
+          ? 'payment'
+          : 'certificate';
+  const canOpenTab = (tab: Tab) => tab === 'overview' || tab === currentStageTab;
+
   const selectTab = (tab: Tab) => {
+    if (!canOpenTab(tab)) {
+      setMobileMenu(false);
+      return;
+    }
     if (tab !== activeTabRef.current) {
       activeTabRef.current = tab;
       setActiveTab(tab);
@@ -563,6 +586,18 @@ export default function InternDashboard({
     }
     setMobileMenu(false);
   };
+
+  useEffect(() => {
+    if (!canOpenTab(activeTabRef.current)) {
+      const nextTab: Tab = currentStageTab;
+      activeTabRef.current = nextTab;
+      setActiveTab(nextTab);
+      try { window.localStorage.setItem(tabStorageKey, nextTab); } catch { /* storage may be unavailable */ }
+      window.history.replaceState({ ...(window.history.state || {}), arsFamtechInternPortal: true, internTab: nextTab }, '', `#intern-${nextTab}`);
+      void supabase.functions.invoke('generate-project', { body: { action: 'set-tab', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, tab: nextTab } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [application?.offer_letter_issued_at, assessmentPassed, project?.status, payment?.status]);
 
   // Keep dashboard sections in browser history. Back/Forward changes the section,
   // never the authenticated portal session.
@@ -576,7 +611,7 @@ export default function InternDashboard({
 
     const handlePopState = (event: PopStateEvent) => {
       const stateTab = event.state?.arsFamtechInternPortal ? event.state.internTab as Tab : null;
-      if (stateTab && validTabs.includes(stateTab)) {
+      if (stateTab && validTabs.includes(stateTab) && canOpenTab(stateTab)) {
         activeTabRef.current = stateTab;
         setActiveTab(stateTab);
         try { window.localStorage.setItem(tabStorageKey, stateTab); } catch { /* storage may be unavailable */ }
@@ -1458,123 +1493,160 @@ export default function InternDashboard({
   };
 
   const renderPayment = () => {
-    const projectApproved = (project?.status || '').toLowerCase() === 'approved';
+    const projectApproved = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
-    const paymentPending = Boolean(payment && !['rejected', 'declined', 'failed'].includes((payment.status || '').toLowerCase()) && !paymentApproved);
+    const rejected = ['rejected', 'declined', 'failed'].includes((payment?.status || '').toLowerCase());
+    const paymentPending = Boolean(payment && !rejected && !paymentApproved);
+
+    const copyPaymentDetail = async (value: string) => {
+      try {
+        await navigator.clipboard.writeText(value);
+        setPaymentMessage('Account detail copied.');
+      } catch {
+        setPaymentMessage('Copy is not available in this browser. Please select and copy the number.');
+      }
+    };
+
+    if (!projectApproved && !paymentApproved) {
+      return (
+        <div className="space-y-6">
+          <JourneyProgressCard />
+          <SectionHeading eyebrow="Payment locked" title="Payment" description="Payment will become available after the ARSFAMTECH team approves your final project." />
+          <div className="rounded-2xl border border-[#DDE8DC] bg-white p-6 text-center shadow-sm">
+            <ShieldCheck className="mx-auto text-[#64816A]" size={34} />
+            <h3 className="mt-3 text-lg font-extrabold text-slate-900">Payment is locked</h3>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">Your current stage is Final Project. Once your project is approved by the ARSFAMTECH team, this payment section will unlock automatically.</p>
+            <button type="button" onClick={() => selectTab('project')} className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white">Go to Final Project <ChevronRight size={17} /></button>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div className="space-y-6">
         <JourneyProgressCard />
-        <SectionHeading
-          eyebrow="Payment verification"
-          title="Payment"
-          description="Submit your certification fee proof after your project has been approved."
-        />
+        <SectionHeading eyebrow="ARSFAMTECH · Intern Portal" title="Payment" description="Complete your payment to proceed towards certification." />
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm text-slate-500">Certification fee</p>
-              <h3 className="mt-1 text-2xl font-bold text-slate-900">PKR 300</h3>
-              <p className="mt-1 text-xs text-slate-500">Payable after successful project completion and approval.</p>
+        <section className="overflow-hidden rounded-3xl border border-[#DDE8DC] bg-white shadow-sm">
+          <div className="bg-gradient-to-br from-[#274A2E] via-[#355E3B] to-[#527B57] px-5 py-6 text-white sm:px-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-green-100/80">ARSFAMTECH</p>
+                <h3 className="mt-2 text-xl font-extrabold">Certification Fee</h3>
+                <p className="mt-1 text-sm text-green-50/85">Complete your payment to proceed towards certification.</p>
+              </div>
+              <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white">Payment Unlocked</span>
             </div>
-            <StatusBadge status={payment?.status || (projectApproved ? 'eligible' : 'locked')} />
+            <div className="mt-6 rounded-2xl border border-white/15 bg-white/10 p-5">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-green-50/80">Total Amount</p>
+              <p className="mt-1 text-4xl font-black tracking-tight">PKR 300</p>
+              <p className="mt-1 text-xs text-green-50/80">One-time certification processing fee</p>
+            </div>
           </div>
 
-          {payment && (
-            <>
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <DateBox label="Submitted on" value={formatDate(payment.submitted_at)} />
-                <DateBox label="Reviewed on" value={formatDate(payment.reviewed_at)} />
-                <DateBox label="Transaction reference" value={payment.transaction_reference || 'Not provided'} />
-                <DateBox label="Amount" value={`${payment.currency || 'PKR'} ${payment.amount ?? 300}`} />
-              </div>
-              {payment.admin_notes && (
-                <div className="mt-5 rounded-xl bg-amber-50 p-4">
-                  <p className="font-bold text-amber-900">Message from the team</p>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-amber-800">{payment.admin_notes}</p>
+          <div className="space-y-6 p-5 sm:p-7">
+            <div>
+              <h4 className="text-base font-extrabold text-slate-900">Choose your payment method</h4>
+              <p className="mt-1 text-sm text-slate-500">Transfer the exact amount using either one of the following methods.</p>
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><p className="text-base font-extrabold text-slate-900">United Bank Limited (UBL)</p><p className="mt-1 text-xs font-semibold text-[#64816A]">Bank Transfer</p></div>
+                    <span className="rounded-xl bg-[#EAF2E8] p-2 text-[#355E3B]"><CreditCard size={21} /></span>
+                  </div>
+                  <p className="mt-5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account Number</p>
+                  <div className="mt-1 flex items-center justify-between gap-2"><p className="text-lg font-extrabold tracking-wide text-slate-900">0964262992259</p><button type="button" onClick={() => copyPaymentDetail('0964262992259')} aria-label="Copy UBL account number" className="rounded-lg border border-[#DDE8DC] bg-white p-2 text-[#355E3B] hover:bg-[#EDF4EC]"><Copy size={16} /></button></div>
+                  <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account Title</p>
+                  <p className="mt-1 text-sm font-bold text-slate-800">Arslan Fayyaz</p>
                 </div>
-              )}
-              {payment.proof_file_path && (
-                <p className="mt-4 break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Uploaded proof: {payment.proof_file_path}</p>
-              )}
-            </>
-          )}
 
-          {!projectApproved && !paymentApproved && (
-            <div className="mt-5 rounded-xl bg-[#F2F6F1] p-4 text-sm leading-6 text-slate-600">
-              Payment submission will unlock after the ARSFAMTECH team approves your project.
-            </div>
-          )}
-
-          {paymentApproved ? (
-            <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5">
-              <div className="flex items-start gap-3"><CheckCircle2 size={22} className="mt-0.5 text-emerald-700" /><div><p className="font-bold text-emerald-900">Payment approved successfully</p><p className="mt-1 text-sm leading-6 text-emerald-800">Your progress is now 75%. Continue to the certificate claim page to complete your journey.</p></div></div>
-              <button type="button" onClick={() => selectTab('certificate')} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E]"><Award size={18} /> Claim Your Certificate <ChevronRight size={17} /></button>
-            </div>
-          ) : projectApproved && !paymentPending ? (
-            <form className="mt-6 space-y-4 rounded-xl border border-slate-200 p-4 sm:p-5" onSubmit={async (event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const fileInput = form.elements.namedItem('paymentProof') as HTMLInputElement;
-              const referenceInput = form.elements.namedItem('transactionReference') as HTMLInputElement;
-              const file = fileInput.files?.[0];
-              if (!file || file.type !== 'application/pdf' && !file.type.startsWith('image/')) {
-                setPaymentMessage('Please upload a payment receipt as PDF, JPG, or PNG.');
-                return;
-              }
-              if (file.size > 10 * 1024 * 1024) {
-                setPaymentMessage('Your payment proof must be 10 MB or smaller.');
-                return;
-              }
-              setPaymentBusy(true);
-              setPaymentMessage('');
-              try {
-                const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-                const path = `${intern.application_id}/${Date.now()}-${safeName}`;
-                const { error: uploadError } = await supabase.storage.from('payment-proofs').upload(path, file, {
-                  contentType: file.type,
-                  upsert: false,
-                });
-                if (uploadError) throw uploadError;
-
-                const { error: insertError } = await supabase.from('payments').insert({
-                  application_id: intern.application_id,
-                  amount: 300,
-                  currency: 'PKR',
-                  transaction_reference: referenceInput.value.trim() || null,
-                  proof_file_path: path,
-                  status: 'submitted',
-                  submitted_at: new Date().toISOString(),
-                });
-                if (insertError) throw insertError;
-                setPaymentMessage('Payment proof submitted successfully. The ARSFAMTECH team will review it.');
-                await loadDashboard(true);
-              } catch (error: any) {
-                console.error('Payment proof submission error:', error);
-                setPaymentMessage(error?.message || 'Could not submit payment proof. Please try again.');
-              } finally {
-                setPaymentBusy(false);
-              }
-            }}>
-              <div>
-                <h4 className="font-bold text-slate-900">Submit payment proof</h4>
-                <p className="mt-1 text-sm leading-6 text-slate-500">Upload the receipt after making the PKR 300 payment using the payment details shared by the ARSFAMTECH team.</p>
+                <div className="rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><p className="text-base font-extrabold text-slate-900">Easypaisa</p><p className="mt-1 text-xs font-semibold text-[#64816A]">Mobile Wallet</p></div>
+                    <span className="rounded-xl bg-[#EAF2E8] p-2 text-[#355E3B]"><CreditCard size={21} /></span>
+                  </div>
+                  <p className="mt-5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account Number</p>
+                  <div className="mt-1 flex items-center justify-between gap-2"><p className="text-lg font-extrabold tracking-wide text-slate-900">03103321891</p><button type="button" onClick={() => copyPaymentDetail('03103321891')} aria-label="Copy Easypaisa account number" className="rounded-lg border border-[#DDE8DC] bg-white p-2 text-[#355E3B] hover:bg-[#EDF4EC]"><Copy size={16} /></button></div>
+                  <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account Title</p>
+                  <p className="mt-1 text-sm font-bold text-slate-800">Arsalan Fayyaz</p>
+                </div>
               </div>
-              <input name="transactionReference" type="text" placeholder="Transaction ID / reference (optional)" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
-              <input name="paymentProof" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required className="block w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
-              {paymentMessage && <p className="rounded-lg bg-[#F2F6F1] p-3 text-sm text-[#355E3B]">{paymentMessage}</p>}
-              <button type="submit" disabled={paymentBusy} className="inline-flex items-center gap-2 rounded-md bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">
-                {paymentBusy ? 'Uploading proof...' : 'Submit payment proof'}
-              </button>
-            </form>
-          ) : paymentPending && !paymentApproved ? (
-            <div className="mt-5 rounded-xl bg-[#F2F6F1] p-4 text-sm leading-6 text-[#355E3B]">
-              Your payment proof has been received and is awaiting verification. If the team requests a correction, its message will appear above and you can submit the corrected proof.
             </div>
-          ) : null}
-          {paymentMessage && !paymentPending && <p className="mt-4 rounded-lg bg-[#F2F6F1] p-3 text-sm text-[#355E3B]">{paymentMessage}</p>}
-        </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <h4 className="font-extrabold text-slate-900">Payment instructions</h4>
+              <ol className="mt-3 space-y-2.5 text-sm leading-6 text-slate-600">
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">1</span><span>UBL ya Easypaisa mein se kisi ek method ko select karein.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">2</span><span>PKR 300 transfer karein.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">3</span><span>Successful transaction ka screenshot save karein.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">4</span><span>Neeche screenshot upload karke submit karein.</span></li>
+              </ol>
+            </div>
+
+            {payment && (
+              <div className="rounded-2xl border border-slate-200 bg-[#FAFCFA] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-extrabold text-slate-900">Payment status</h4><StatusBadge status={payment.status} /></div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><DateBox label="Submitted on" value={formatDate(payment.submitted_at)} /><DateBox label="Reviewed on" value={formatDate(payment.reviewed_at)} /></div>
+                {payment.admin_notes && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-800">Message from ARSFAMTECH: {payment.admin_notes}</p>}
+              </div>
+            )}
+
+            {paymentApproved ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+                <div className="flex items-start gap-3"><CheckCircle2 size={23} className="mt-0.5 shrink-0 text-emerald-700" /><div><h4 className="font-extrabold text-emerald-900">Payment approved</h4><p className="mt-1 text-sm leading-6 text-emerald-800">Your payment has been verified by the ARSFAMTECH team. Continue to your certificate stage.</p></div></div>
+                <button type="button" onClick={() => selectTab('certificate')} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white">Continue to Certificate <ChevronRight size={17} /></button>
+              </div>
+            ) : paymentPending ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><div className="flex items-center gap-2"><Clock3 size={19} className="text-amber-700" /><h4 className="font-extrabold text-amber-900">Awaiting Admin Verification</h4></div><p className="mt-1 text-sm leading-6 text-amber-800">Your payment screenshot has been submitted. The ARSFAMTECH team will review it and update your portal status.</p></div>
+            ) : (
+              <form className="space-y-4 rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5" onSubmit={async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const fileInput = form.elements.namedItem('paymentProof') as HTMLInputElement;
+                const file = fileInput.files?.[0];
+                if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                  setPaymentMessage('Please upload a JPG, PNG, or WEBP transaction screenshot.');
+                  return;
+                }
+                if (file.size > 10 * 1024 * 1024) {
+                  setPaymentMessage('Your payment screenshot must be 10 MB or smaller.');
+                  return;
+                }
+                setPaymentBusy(true);
+                setPaymentMessage('');
+                try {
+                  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                  const path = `${intern.application_id}/${Date.now()}-${safeName}`;
+                  const { error: uploadError } = await supabase.storage.from('payment-proofs').upload(path, file, { contentType: file.type, upsert: false });
+                  if (uploadError) throw uploadError;
+                  const { error: insertError } = await supabase.from('payments').insert({
+                    application_id: intern.application_id,
+                    amount: 300,
+                    currency: 'PKR',
+                    transaction_reference: null,
+                    proof_file_path: path,
+                    status: 'submitted',
+                    submitted_at: new Date().toISOString(),
+                  });
+                  if (insertError) throw insertError;
+                  setPaymentMessage('Payment screenshot submitted. Awaiting Admin Verification.');
+                  await loadDashboard(true);
+                } catch (error: any) {
+                  console.error('Payment proof submission error:', error);
+                  setPaymentMessage(error?.message || 'Could not submit payment proof. Please try again.');
+                } finally {
+                  setPaymentBusy(false);
+                }
+              }}>
+                <div><h4 className="font-extrabold text-slate-900">Upload Payment Receipt</h4><p className="mt-1 text-sm text-slate-500">Upload transaction screenshot</p><p className="mt-1 text-xs text-slate-400">JPG, PNG or WEBP · Maximum 10 MB</p></div>
+                <input name="paymentProof" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" required className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
+                {paymentMessage && <p className="rounded-xl bg-white p-3 text-sm text-[#355E3B]">{paymentMessage}</p>}
+                <button type="submit" disabled={paymentBusy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-extrabold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50">{paymentBusy ? 'Submitting screenshot...' : 'Submit Payment Proof'} <ChevronRight size={17} /></button>
+              </form>
+            )}
+            <p className="text-center text-xs text-slate-400">Your payment proof is shared securely with the ARSFAMTECH admin team for manual verification.</p>
+          </div>
+        </section>
       </div>
     );
   };
@@ -1639,6 +1711,7 @@ export default function InternDashboard({
     );
   };
 
+  const safeActiveTab: Tab = canOpenTab(activeTab) ? activeTab : currentStageTab;
   const content = {
     overview: renderOverview,
     internship: renderInternship,
@@ -1646,7 +1719,7 @@ export default function InternDashboard({
     project: renderProject,
     payment: renderPayment,
     certificate: renderCertificate,
-  }[activeTab]();
+  }[safeActiveTab]();
 
   return (
     <div className="min-h-screen bg-[#F5F7F4] text-slate-800 [&_button]:!rounded-md">
@@ -1706,20 +1779,27 @@ export default function InternDashboard({
             {navigation.map((item) => {
               const Icon = item.icon;
               const selected = activeTab === item.id;
+              const unlocked = canOpenTab(item.id);
 
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => selectTab(item.id)}
+                  disabled={!unlocked}
+                  aria-disabled={!unlocked}
+                  title={unlocked ? item.label : 'This stage is locked until the previous stage is approved.'}
                   className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${
                     selected
                       ? 'bg-white text-[#355E3B] shadow-sm'
-                      : 'text-green-50/80 hover:bg-white/10 hover:text-white'
+                      : unlocked
+                        ? 'text-green-50/80 hover:bg-white/10 hover:text-white'
+                        : 'cursor-not-allowed text-green-100/35 opacity-55'
                   }`}
                 >
                   <Icon size={18} />
                   <span className="flex-1">{item.label}</span>
-                  {selected && <ChevronRight size={16} />}
+                  {selected ? <ChevronRight size={16} /> : !unlocked ? <ShieldCheck size={14} /> : null}
                 </button>
               );
             })}
@@ -1767,7 +1847,7 @@ export default function InternDashboard({
               </button>
               <div>
                 <p className="text-sm font-bold text-slate-900">
-                  {navigation.find((item) => item.id === activeTab)?.label}
+                  {navigation.find((item) => item.id === safeActiveTab)?.label}
                 </p>
                 <p className="hidden text-xs text-slate-500 sm:block">
                   Your ARSFAMTECH learning journey
