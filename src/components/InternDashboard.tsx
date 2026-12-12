@@ -293,6 +293,7 @@ export default function InternDashboard({
   const [submissionMessage, setSubmissionMessage] = useState('');
   const [selectedProjectFileName, setSelectedProjectFileName] = useState('');
   const [replaceProjectMode, setReplaceProjectMode] = useState(false);
+  const [submissionHistory, setSubmissionHistory] = useState<any[]>([]);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState('');
 
@@ -323,9 +324,11 @@ export default function InternDashboard({
           body: { action: 'get-state', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
         });
         if (stateError) throw stateError;
-        if (stateData?.success) serverState = stateData;
+        if (!stateData?.success) throw new Error(stateData?.error || 'Could not load your saved internship progress.');
+        serverState = stateData;
       } catch (stateError) {
         console.error('Could not load authoritative intern progress:', stateError);
+        throw stateError;
       }
 
       if (appResult.error && !serverState?.application) throw appResult.error;
@@ -448,6 +451,7 @@ export default function InternDashboard({
         projectGuideUrl = await resolveStorageUrl('project-instructions', loadedProject.instructions_pdf_path);
       }
       setProject(loadedProject);
+      setSubmissionHistory(Array.isArray(serverState?.submission_history) ? serverState.submission_history : []);
       setProjectInstructionsUrl(projectGuideUrl);
 
     } catch (error) {
@@ -1340,7 +1344,7 @@ export default function InternDashboard({
           {submitted ? (
             <div className="mt-5 rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><p className="font-bold text-slate-900">My Submitted Project</p><p className="mt-1 text-xs text-slate-500">{project.status?.toLowerCase() === 'approved' ? 'Your project has been approved.' : 'Submitted successfully. Your project is awaiting admin review.'}</p></div>
+                <div><p className="font-bold text-slate-900">My Submitted Project</p><p className="mt-1 text-xs text-slate-500">{project.status?.toLowerCase() === 'approved' ? 'Your project has been approved.' : 'Submitted successfully. Your project is awaiting admin review.'}</p><p className="mt-1 text-xs font-semibold text-[#355E3B]">Submission {submissionHistory.filter((item: any) => ['submitted', 'replaced'].includes(String(item.event_type || '').toLowerCase())).length || 1} · Saved to your account</p></div>
                 <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${projectApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-[#FCE9DF] text-[#A84A16]'}`}>{projectApproved ? 'Approved' : 'Under Review'}</span>
               </div>
               <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -1350,7 +1354,7 @@ export default function InternDashboard({
               </div>
               <div className="mt-4 rounded-xl bg-white p-3 text-sm leading-6 text-slate-600">
                 <p className="font-bold text-slate-800">Need to make a correction?</p>
-                <p className="mt-1">If you uploaded the wrong PDF or want to update your report, delete this submission and upload the corrected PDF. Your assigned Project Guide will remain unchanged.</p>
+                <p className="mt-1">Your report is saved and is already with the ARSFAMTECH review team. Refreshing, logging out or opening your account on another device will not remove it. To send a corrected report, use Replace PDF.</p><p className="mt-2 rounded-lg bg-[#F2F6F1] px-3 py-2 text-xs font-semibold text-[#355E3B]">Already submitted? Please do not submit again. Your report is Under Review. Use Replace PDF only if you need to correct it.</p>
               </div>
               {!paymentApproved && !['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase()) && <button type="button" onClick={() => setReplaceProjectMode(true)} className="mt-4 mr-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#355E3B] bg-white px-4 py-2.5 text-sm font-bold text-[#355E3B] transition hover:bg-[#F2F6F1]"> <RefreshCw size={16} /> Replace PDF</button>}
               <button type="button" disabled={submissionBusy || paymentApproved || ['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase())} onClick={async () => {
@@ -1386,9 +1390,12 @@ export default function InternDashboard({
                 const path = `${intern.application_id}/project-report-${Date.now()}-${safeName}`;
                 const { error: uploadError } = await supabase.storage.from('project-submissions').upload(path, file, { contentType: 'application/pdf', upsert: false });
                 if (uploadError) throw uploadError;
-                const { error: updateError } = await supabase.from('intern_projects').update({ submission_pdf_path: path, submission_notes: null, status: 'submitted', submitted_at: new Date().toISOString(), reviewed_at: null, admin_feedback: null }).eq('id', project.id).eq('application_id', intern.application_id);
-                if (updateError) { await supabase.storage.from('project-submissions').remove([path]); throw updateError; }
-                setSubmissionMessage('Your project report has been submitted successfully. The ARSFAMTECH team will review it.');
+                const { data: savedSubmission, error: saveError } = await supabase.functions.invoke('generate-project', {
+                  body: { action: 'submit-submission', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, project_id: project.id, storage_path: path, file_name: file.name, replace: replaceProjectMode },
+                });
+                if (saveError) { await supabase.storage.from('project-submissions').remove([path]); throw saveError; }
+                if (!savedSubmission?.success) { await supabase.storage.from('project-submissions').remove([path]); throw new Error(savedSubmission?.error || 'Your report could not be saved.'); }
+                setSubmissionMessage(`Your project report has been saved successfully. Submission ${savedSubmission.submission_number} is now Under Review.`);
                 setSelectedProjectFileName('');
                 setReplaceProjectMode(false);
                 form.reset();
