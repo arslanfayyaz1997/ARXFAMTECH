@@ -394,7 +394,7 @@ export default function InternDashboard({
           : null
       );
       const loadedProject = projectResult.error ? null : projectResult.data as InternProject | null;
-      const hasCurrentProjectPack = Boolean(loadedProject?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V1'));
+      const hasCurrentProjectPack = Boolean(loadedProject?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V2'));
       setProjectInstructionsUrl(
         hasCurrentProjectPack && loadedProject?.instructions_pdf_path
           ? await resolveStorageUrl('project-instructions', loadedProject.instructions_pdf_path)
@@ -1206,7 +1206,7 @@ export default function InternDashboard({
 
   const renderProject = () => {
     const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
-    const hasCurrentProjectPack = Boolean(project?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V1') && project?.instructions_pdf_path);
+    const hasCurrentProjectPack = Boolean(project?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V2') && project?.instructions_pdf_path);
     if (!assessmentPassed) return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><ShieldCheck size={28} /></div>
