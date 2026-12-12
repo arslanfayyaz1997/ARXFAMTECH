@@ -273,6 +273,7 @@ export default function InternDashboard({
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
   const [mcqTest, setMcqTest] = useState<McqTest | null>(null);
+  const [mcqAttemptId, setMcqAttemptId] = useState<string | null>(null);
   const [mcqQuestions, setMcqQuestions] = useState<McqQuestion[]>([]);
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
   const [mcqBusy, setMcqBusy] = useState(false);
@@ -302,7 +303,7 @@ export default function InternDashboard({
       const app = appResult.data as Application | null;
       setApplication(app);
 
-      const [projectResult, paymentResult, certificateResult, mcqResult, testResult] =
+      const [projectResult, paymentResult, certificateResult, mcqResult] =
         await Promise.all([
           supabase
             .from('intern_projects')
@@ -339,13 +340,6 @@ export default function InternDashboard({
             .select('id,score,total_questions,submitted_at')
             .eq('application_id', intern.application_id)
             .order('submitted_at', { ascending: false }),
-          supabase
-            .from('mcq_tests')
-            .select('id,field,status')
-            .eq('application_id', intern.application_id)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
         ]);
 
       setProject(projectResult.error ? null : projectResult.data as InternProject | null);
@@ -356,18 +350,8 @@ export default function InternDashboard({
           : certificateResult.data as Certificate | null
       );
       setAttempts(mcqResult.error ? [] : (mcqResult.data as McqAttempt[] || []));
-      const currentTest = testResult.error ? null : (testResult.data as McqTest | null);
-      setMcqTest(currentTest);
-      if (currentTest?.id && ['assigned', 'available', 'active', 'published', 'in_progress'].includes((currentTest.status || '').toLowerCase())) {
-        const questionResult = await supabase
-          .from('mcq_questions')
-          .select('id,question_order,question_text,options')
-          .eq('test_id', currentTest.id)
-          .order('question_order', { ascending: true });
-        setMcqQuestions(questionResult.error ? [] : (questionResult.data as McqQuestion[] || []));
-      } else {
-        setMcqQuestions([]);
-      }
+      // The deployed Gemini function owns test/attempt creation and returns only safe question fields.
+      // Do not read correct answers or attempt state directly from the browser.
 
       const resolveStorageUrl = async (bucket: string, path?: string | null) => {
         if (!path) return null;
@@ -818,47 +802,29 @@ export default function InternDashboard({
   );
 
   const startMcqTest = async () => {
-    if (attempts.length >= 2 && !mcqQuestions.length) {
+    if (attempts.length >= 2 && !mcqAttemptId && !mcqQuestions.length) {
       setMcqMessage('You have used both allowed attempts for this assessment.');
       return;
     }
     setMcqBusy(true);
     setMcqMessage('');
     try {
-      let test = mcqTest;
-      if (!test || !['assigned', 'available', 'active', 'published', 'in_progress'].includes((test.status || '').toLowerCase())) {
-        const { data, error } = await supabase.functions.invoke('generate-mcqs', {
-          body: { action: 'start', field: program },
-        });
-        if (error) throw error;
-        const response = data || {};
-        const returnedTestId = response.test_id || response.test?.id || response.data?.test_id || response.data?.test?.id;
-        if (returnedTestId) {
-          const { data: testRow, error: testError } = await supabase
-            .from('mcq_tests').select('id,field,status').eq('id', returnedTestId).maybeSingle();
-          if (testError) throw testError;
-          test = testRow as McqTest | null;
-        }
-        if (!test) {
-          const { data: latest, error: latestError } = await supabase
-            .from('mcq_tests').select('id,field,status')
-            .eq('application_id', intern.application_id)
-            .order('created_at', { ascending: false }).limit(1).maybeSingle();
-          if (latestError) throw latestError;
-          test = latest as McqTest | null;
-        }
+      // Existing deployed function resumes an active attempt or creates the next one.
+      const { data, error } = await supabase.functions.invoke('generate-mcqs', {
+        body: { action: 'start' },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || data?.message || 'The MCQ assessment could not be prepared.');
+      if (!data.attempt_id || !data.test_id || !Array.isArray(data.questions) || !data.questions.length) {
+        throw new Error('Gemini returned an incomplete test response. Please contact the ARSFAMTECH team.');
       }
-      if (!test?.id) throw new Error('The test has not been assigned yet. Please contact the ARSFAMTECH team.');
-      const { data: questions, error: questionError } = await supabase
-        .from('mcq_questions')
-        .select('id,question_order,question_text,options')
-        .eq('test_id', test.id)
-        .order('question_order', { ascending: true });
-      if (questionError) throw questionError;
-      if (!questions?.length) throw new Error('Questions are not available yet. Please refresh or contact the team.');
-      setMcqTest(test);
-      setMcqQuestions(questions as McqQuestion[]);
+      setMcqTest({ id: data.test_id, field: program, status: 'in_progress' });
+      setMcqAttemptId(data.attempt_id);
+      setMcqQuestions(data.questions as McqQuestion[]);
       setMcqAnswers({});
+      if (typeof data.attempt_number === 'number') {
+        setMcqMessage(`Attempt ${data.attempt_number} of ${data.max_attempts || 2} is ready.`);
+      }
     } catch (error: any) {
       console.error('MCQ start error:', error);
       setMcqMessage(error?.message || 'Unable to start the test right now.');
@@ -868,7 +834,7 @@ export default function InternDashboard({
   };
 
   const submitMcqTest = async () => {
-    if (!mcqTest?.id || !mcqQuestions.length) return;
+    if (!mcqAttemptId || !mcqQuestions.length) return;
     if (Object.keys(mcqAnswers).length !== mcqQuestions.length) {
       setMcqMessage('Please answer every question before submitting.');
       return;
@@ -877,13 +843,16 @@ export default function InternDashboard({
     setMcqMessage('');
     try {
       const { data, error } = await supabase.functions.invoke('generate-mcqs', {
-        body: { action: 'submit', test_id: mcqTest.id, answers: mcqAnswers },
+        body: { action: 'submit', attempt_id: mcqAttemptId, answers: mcqAnswers },
       });
       if (error) throw error;
-      if (data?.success === false) throw new Error(data?.message || 'Your test could not be submitted.');
-      setMcqMessage('Your answers have been submitted successfully.');
+      if (!data?.success) throw new Error(data?.error || data?.message || 'Your test could not be submitted.');
+      const score = Number(data.score ?? 0);
+      const total = Number(data.total_questions ?? mcqQuestions.length);
+      setMcqMessage(`Attempt submitted. Your score: ${score}/${total}${typeof data.percentage === 'number' ? ` (${data.percentage}%)` : ''}.`);
       setMcqQuestions([]);
       setMcqAnswers({});
+      setMcqAttemptId(null);
       await loadDashboard(true);
     } catch (error: any) {
       console.error('MCQ submit error:', error);
@@ -953,7 +922,7 @@ export default function InternDashboard({
             <button onClick={startMcqTest} disabled={mcqBusy} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">
               {mcqBusy ? 'Preparing test...' : 'Start / Continue MCQ Test'} <ChevronRight size={17} />
             </button>
-            {!mcqTest && <p className="mt-3 text-xs text-slate-500">If no assessment has been assigned, the portal will request the configured MCQ generator.</p>}
+            {!mcqTest && <p className="mt-3 text-xs text-slate-500">Gemini prepares your field-related assessment when you start the test.</p>}
           </div>
         )}
 
