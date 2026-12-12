@@ -394,7 +394,7 @@ export default function InternDashboard({
           : null
       );
       const loadedProject = projectResult.error ? null : projectResult.data as InternProject | null;
-      const hasCurrentProjectPack = Boolean(loadedProject?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V2'));
+      const hasCurrentProjectPack = Boolean(loadedProject?.instructions_pdf_path);
       setProjectInstructionsUrl(
         hasCurrentProjectPack && loadedProject?.instructions_pdf_path
           ? await resolveStorageUrl('project-instructions', loadedProject.instructions_pdf_path)
@@ -1182,7 +1182,7 @@ export default function InternDashboard({
     }
 
     setProjectGenerationBusy(true);
-    setProjectGenerationMessage('Preparing your five project options. This may take a little time. Please keep this page open.');
+    setProjectGenerationMessage('Checking your personalized two-project guide. Please wait...');
     try {
       const { data, error } = await supabase.functions.invoke('generate-project', {
         body: {
@@ -1206,7 +1206,7 @@ export default function InternDashboard({
 
   const renderProject = () => {
     const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
-    const hasCurrentProjectPack = Boolean(project?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V2') && project?.instructions_pdf_path);
+    const hasCurrentProjectPack = Boolean(project?.instructions_pdf_path);
     if (!assessmentPassed) return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><ShieldCheck size={28} /></div>
@@ -1220,7 +1220,7 @@ export default function InternDashboard({
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FolderKanban size={27} /></div>
         <p className="mt-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Week 2 · Final Project</p>
         <h2 className="mt-2 text-center text-xl font-extrabold text-slate-900">Your Final Project Guide</h2>
-        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Congratulations on passing your MCQ assessment. Generate your personalized PDF guide containing five practical project options for your internship field. Read all five and build only ONE project.</p>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Congratulations on passing your MCQ assessment. Your personalized one-page PDF contains two practical project ideas for your internship field. Choose one idea, or submit an original project of your own.</p>
         <div className="mx-auto mt-5 max-w-xl rounded-xl bg-[#F2F6F1] p-4 text-sm leading-6 text-slate-700">
           <p className="font-bold text-[#355E3B]">How your project options are designed</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -1249,7 +1249,7 @@ export default function InternDashboard({
       <SectionHeading
         eyebrow="Practical learning"
         title="Week 2 · Final Project"
-        description="Choose one of five field-specific project ideas, complete your selected project, and submit the final documentation PDF."
+        description="Choose one of the two suggested project ideas or build an original project, then submit your final documentation PDF."
       />
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -1261,7 +1261,7 @@ export default function InternDashboard({
                   Official project idea pack
                 </p>
                 <h3 className="mt-2 text-xl font-bold text-slate-900">
-                  {project.title || 'Five Final Year Project Options'}
+                  {project.title || 'Final Project Guide'}
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
                   {project.field || program}
