@@ -181,9 +181,28 @@ const statusColor = (value?: string | null) => {
 
 const openDocument = (url?: string | null) => {
   if (!url) return;
-
   if (url.startsWith('https://') || url.startsWith('http://')) {
     window.open(url, '_blank', 'noopener,noreferrer');
+  }
+};
+
+const downloadDocument = async (url?: string | null, fileName = 'ARSFAMTECH-Project-Guide.pdf') => {
+  if (!url) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Download request failed');
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  } catch (error) {
+    console.error('Project guide download error:', error);
+    openDocument(url);
   }
 };
 
@@ -1115,7 +1134,7 @@ export default function InternDashboard({
                 {resultPassed ? (
                   <div className="mt-5 rounded-xl border border-[#C9DDC8] bg-white p-4 text-left">
                     <p className="font-bold text-[#355E3B]">Your next milestone is unlocked: Week 2 · Final Project</p>
-                    <p className="mt-1 text-sm leading-6 text-slate-600">Your Final Year Project Pack contains five ideas for your selected field. Choose ONE, complete it, and submit your documentation PDF in the Final Project section. You have up to 3 submission attempts.</p>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">Your assigned Final Project Guide is available in the Final Project section. Download the PDF, review the two suggested ideas, complete one project of your choice, and submit your documentation PDF through the portal. You have up to 3 submission attempts.</p>
                     <button type="button" onClick={() => selectTab('project')} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] sm:w-auto">Go to Final Project <ChevronRight size={17} /></button>
                   </div>
                 ) : (
@@ -1177,7 +1196,7 @@ export default function InternDashboard({
 
   const generateProjectPack = async () => {
     if (!application?.offer_letter_issued_at) {
-      setProjectGenerationMessage('Your offer letter must be issued before the project guide can be prepared. Please contact the ARSFAMTECH team.');
+      setProjectGenerationMessage('Your internship offer must be issued before your project task can be assigned. Please contact the ARSFAMTECH team.');
       return;
     }
 
@@ -1194,7 +1213,7 @@ export default function InternDashboard({
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || 'Your project guide could not be prepared. Please try again.');
-      setProjectGenerationMessage(data.already_generated ? 'Your project guide is already ready. Loading it now...' : 'Your project guide is ready. Loading your PDF...');
+      setProjectGenerationMessage(data.already_generated ? 'Your project task has already been assigned. Your download is available below.' : 'Your project task has been assigned successfully. Your PDF is ready to download below.');
       await loadDashboard(true);
     } catch (error: any) {
       console.error('Final project guide generation error:', error);
@@ -1211,7 +1230,7 @@ export default function InternDashboard({
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><ShieldCheck size={28} /></div>
         <h2 className="mt-4 text-center text-xl font-extrabold text-slate-900">Final Project is locked</h2>
-        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Complete your Week 1 MCQ Assessment and achieve at least 80%. Once you pass, your personalized Final Year Project Pack will be prepared and made available here.</p>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Complete your Week 1 MCQ Assessment and achieve at least 80%. Once you pass, your assigned Final Project task and download link will become available here.</p>
         <div className="mt-5 text-center"><button type="button" onClick={() => selectTab('mcq')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E]">Go to MCQ Assessment <ChevronRight size={17} /></button></div>
       </div>
     );
@@ -1220,23 +1239,23 @@ export default function InternDashboard({
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FolderKanban size={27} /></div>
         <p className="mt-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Week 2 · Final Project</p>
         <h2 className="mt-2 text-center text-xl font-extrabold text-slate-900">Your Final Project Guide</h2>
-        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Congratulations on passing your MCQ assessment. Your personalized one-page PDF contains two practical project ideas for your internship field. Choose one idea, or submit an original project of your own.</p>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Congratulations on passing your MCQ assessment. Your Final Project task has been assigned. Download the official one-page PDF below to review your project brief, requirements, and submission instructions.</p>
         <div className="mx-auto mt-5 max-w-xl rounded-xl bg-[#F2F6F1] p-4 text-sm leading-6 text-slate-700">
-          <p className="font-bold text-[#355E3B]">How your project options are designed</p>
+          <p className="font-bold text-[#355E3B]">Your assigned project task</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Practical, intermediate-level projects—not too easy and not unnecessarily difficult.</li>
-            <li>Useful for ARSFAMTECH's real operations and future services.</li>
-            <li>Realistic to complete during the internship using accessible tools.</li>
-            <li>Each idea includes features, technologies, development steps and expected results.</li>
+            <li>Download and read your personalized project brief.</li>
+            <li>Select one of the two suggested ideas, or develop a different project relevant to your internship field.</li>
+            <li>Complete the project and prepare its documentation in PDF format.</li>
+            <li>Upload your final PDF in this portal. Include a GitHub or Google Drive source-code link where applicable.</li>
           </ul>
         </div>
         {!application?.offer_letter_issued_at ? (
-          <p className="mx-auto mt-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-sm leading-6 text-amber-800">Your offer letter must be issued before the project guide can be generated. Please contact the ARSFAMTECH team.</p>
+          <p className="mx-auto mt-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-sm leading-6 text-amber-800">Your internship offer must be issued before your project task can be assigned. Please contact the ARSFAMTECH team.</p>
         ) : (
           <div className="mt-5 text-center">
             <button type="button" onClick={generateProjectPack} disabled={projectGenerationBusy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:cursor-wait disabled:opacity-60">
               {projectGenerationBusy ? <RefreshCw className="animate-spin" size={17} /> : <FileText size={17} />}
-              {projectGenerationBusy ? 'Preparing your PDF...' : 'Generate My Final Project Guide'}
+              {projectGenerationBusy ? 'Assigning your project task...' : 'Assign My Final Project Task'}
             </button>
           </div>
         )}
@@ -1249,7 +1268,7 @@ export default function InternDashboard({
       <SectionHeading
         eyebrow="Practical learning"
         title="Week 2 · Final Project"
-        description="Choose one of the two suggested project ideas or build an original project, then submit your final documentation PDF."
+        description="Your project task has been assigned. Download the official brief, complete your project, and submit the final documentation PDF here."
       />
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -1258,7 +1277,7 @@ export default function InternDashboard({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">
-                  Official project idea pack
+                  Assigned Final Project Task
                 </p>
                 <h3 className="mt-2 text-xl font-bold text-slate-900">
                   {project.title || 'Final Project Guide'}
@@ -1279,19 +1298,22 @@ export default function InternDashboard({
             {projectInstructionsUrl && (
               <div className="mt-5 overflow-hidden rounded-xl border border-[#DCE8DC] bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F2F6F1] p-4">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#355E3B]"><FileText size={18} /> Official Final Project PDF</div>
+                  <div>
+                    <p className="text-sm font-bold text-[#355E3B]">Your task brief is ready</p>
+                    <p className="mt-1 text-xs text-slate-600">Download the one-page PDF to your device before starting.</p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => openDocument(projectInstructionsUrl)}
+                    onClick={() => downloadDocument(projectInstructionsUrl, `ARSFAMTECH-${intern.intern_id}-Final-Project-Guide.pdf`)}
                     className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#274A2E]"
-                  ><Download size={15} /> Open / Download PDF</button>
+                  ><Download size={15} /> Download Project PDF</button>
                 </div>
                 <iframe title="Week 2 Final Project Instructions PDF" src={projectInstructionsUrl} className="h-[62vh] min-h-[420px] w-full bg-slate-100" />
               </div>
             )}
             {!projectInstructionsUrl && (
               <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                {project.instructions_pdf_path ? 'The project PDF could not be opened. Please refresh the portal or contact the ARSFAMTECH team.' : 'Your personalized project pack is being prepared by the ARSFAMTECH Internship Department. Please refresh this page in a moment.'}
+                {project.instructions_pdf_path ? 'The project PDF could not be opened. Please refresh the portal or contact the ARSFAMTECH team.' : 'Your assigned project brief is being prepared. Please refresh this page in a moment.'}
               </p>
             )}
 
@@ -1382,7 +1404,7 @@ export default function InternDashboard({
           <EmptyState
             icon={<FolderKanban size={30} />}
             title="Your Week 2 project is being prepared"
-            description="Your personalized five-option project pack is being prepared. Please refresh the portal shortly."
+            description="Your Final Project task is being assigned. Please refresh the portal shortly."
           />
         )}
       </div>
