@@ -1561,6 +1561,48 @@ export default function App() {
   >('website');
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
+  const [restoringInternSession, setRestoringInternSession] = useState(true);
+
+  // Restore an existing intern session after refresh or when returning to the site.
+  useEffect(() => {
+    let cancelled = false;
+
+    const restoreSession = async () => {
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        const session = sessionData.session;
+
+        if (session?.user?.id) {
+          const { data: application, error: applicationError } = await supabase
+            .from('applications')
+            .select('id,full_name,email,intern_id')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+
+          if (applicationError) throw applicationError;
+          if (application && !cancelled) {
+            setInternInfo({
+              application_id: application.id,
+              full_name: application.full_name || '',
+              email: application.email || session.user.email || '',
+              intern_id: application.intern_id || '',
+            });
+            setPortalView('intern');
+          }
+        }
+      } catch (error) {
+        console.error('Could not restore intern session:', error);
+        // Keep the saved auth session; never sign the intern out automatically here.
+      } finally {
+        if (!cancelled) setRestoringInternSession(false);
+      }
+    };
+
+    restoreSession();
+    return () => { cancelled = true; };
+  }, []);
+
 // PUBLIC DOCUMENT VERIFICATION PAGE
 const currentPath = window.location.pathname.replace(/\/+$/, '');
 
@@ -1641,6 +1683,9 @@ if (
         return;
       }
 
+      try {
+        window.localStorage.removeItem(`arsfamtech:intern:last-tab:${internInfo?.application_id || ''}`);
+      } catch { /* storage may be unavailable */ }
       setInternInfo(null);
       setPortalView('login');
     };
@@ -1650,6 +1695,17 @@ if (
         intern={internInfo}
         onLogout={handleInternLogout}
       />
+    );
+  }
+
+  if (restoringInternSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F7F4]">
+        <div className="text-center">
+          <div className="mx-auto h-11 w-11 animate-spin rounded-full border-4 border-[#DCE8DC] border-t-[#355E3B]" />
+          <p className="mt-4 text-sm font-medium text-slate-600">Restoring your secure portal session...</p>
+        </div>
+      </div>
     );
   }
 
