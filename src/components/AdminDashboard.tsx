@@ -22,6 +22,7 @@ type Application = {
 };
 
 type RelatedRecord = {
+  id?: string;
   application_id: string;
   status?: string | null;
   score?: number | null;
@@ -36,6 +37,7 @@ type RelatedRecord = {
   issue_date?: string | null;
   title?: string | null;
   admin_feedback?: string | null;
+  submission_pdf_path?: string | null;
 };
 
 type InternData = {
@@ -122,10 +124,10 @@ export default function AdminDashboard({ onBack }: Props) {
       }
 
       const [taskRes, mcqRes, projectRes, paymentRes, certificateRes, emailRes] = await Promise.all([
-        supabase.from('task_submissions').select('application_id,status,submitted_at,reviewed_at,admin_feedback').in('application_id', ids),
+        supabase.from('task_submissions').select('id,application_id,status,submitted_at,reviewed_at,admin_feedback').in('application_id', ids),
         supabase.from('mcq_attempts').select('application_id,score,total_questions,submitted_at').in('application_id', ids),
-        supabase.from('intern_projects').select('application_id,status,submitted_at,reviewed_at,title,admin_feedback').in('application_id', ids),
-        supabase.from('payments').select('application_id,status,submitted_at,reviewed_at,proof_file_path').in('application_id', ids).order('submitted_at', { ascending: false }),
+        supabase.from('intern_projects').select('id,application_id,status,submitted_at,reviewed_at,title,admin_feedback,instructions_pdf_path,submission_pdf_path').in('application_id', ids),
+        supabase.from('payments').select('id,application_id,status,submitted_at,reviewed_at,proof_file_path,admin_notes,amount,currency,transaction_reference').in('application_id', ids).order('submitted_at', { ascending: false }),
         supabase.from('certificates').select('application_id,status,certificate_id,issue_date,pdf_url').in('application_id', ids),
         supabase.from('email_logs').select('recipient,email_type,status,sent_at').in('recipient', rows.map((item) => item.email)),
       ]);
@@ -205,19 +207,32 @@ export default function AdminDashboard({ onBack }: Props) {
     setBusyId(null);
   };
 
-  const issueOffer = async (applicationId: string) => {
-    if (!window.confirm('Issue the offer for this intern? Confirm that the offer-letter function is configured to assign the 14-day dates and send the letter.')) return;
+  const approveTask = async (applicationId: string) => {
+    const project = (related[applicationId]?.projects || [])[0];
+    if (!project?.id) { setError('No project record is available to approve yet.'); return; }
+    if (!project.submitted_at && !project.submission_pdf_path) { setError('The intern has not submitted the project PDF yet.'); return; }
+    if (!window.confirm("Approve this intern\'s submitted project?")) return;
     setBusyId(applicationId); setError(''); setMessage('');
-    const { data, error: functionError } = await supabase.functions.invoke('issue-offer', { body: { application_id: applicationId } });
-    if (functionError) setError(functionError.message || 'Could not issue offer.');
-    else if (data?.error) setError(data.error);
-    else if (!data?.success) {
-  setError(data?.message || 'Could not issue offer.');
-} else {
-  setMessage(`Offer issued. Intern ID: ${data?.intern?.intern_id || data?.intern_id || 'Already assigned'}.`);
-  await loadApplications();
-}
-setBusyId(null);
+    const { error: updateError } = await supabase.from('intern_projects')
+      .update({ status: 'approved', reviewed_at: new Date().toISOString(), admin_feedback: 'Your project has been reviewed and approved by the ARSFAMTECH team.' })
+      .eq('id', project.id);
+    if (updateError) setError(updateError.message);
+    else { setMessage('Project approved. The intern portal will show the updated status.'); await loadApplications(); }
+    setBusyId(null);
+  };
+
+  const approvePayment = async (applicationId: string) => {
+    const payment = (related[applicationId]?.payments || [])[0];
+    if (!payment?.id) { setError('No payment submission is available to approve.'); return; }
+    if (!payment.proof_file_path) { setError('Payment proof is missing. Please check the submission first.'); return; }
+    if (!window.confirm('Have you checked the payment proof and confirmed the payment is genuine?')) return;
+    setBusyId(applicationId); setError(''); setMessage('');
+    const { error: updateError } = await supabase.from('payments')
+      .update({ status: 'approved', reviewed_at: new Date().toISOString(), admin_notes: 'Payment proof verified and approved by ARSFAMTECH.' })
+      .eq('id', payment.id);
+    if (updateError) setError(updateError.message);
+    else { setMessage('Payment approved.'); await loadApplications(); }
+    setBusyId(null);
   };
 
   const formatDate = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -285,10 +300,10 @@ setBusyId(null);
                 return <div key={app.id} className="px-3 py-3 sm:px-4">
                   <div className="grid grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(190px,1.5fr)_minmax(130px,1fr)_minmax(190px,1.4fr)_minmax(190px,1.5fr)_auto]">
                     <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-bold text-gray-900">{app.full_name}</p>{app.status === 'pending' && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-bold text-blue-800">NEW</span>}</div><p className="truncate text-[11px] text-gray-500">{app.email}</p><p className="text-[10px] font-semibold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
-                    <div className="flex flex-wrap gap-1"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${app.status === 'approved' ? 'bg-green-100 text-green-800' : app.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{app.status.toUpperCase()}</span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${offerIssued ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}`}>Offer: {offerIssued ? 'Issued' : 'Not sent'}</span></div>
+                    <div className="flex flex-wrap gap-1"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${app.status === 'approved' ? 'bg-green-100 text-green-800' : app.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{app.status.toUpperCase()}</span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${offerIssued ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}`}>Offer: {offerIssued ? 'Issued (Apps Script)' : 'Not issued'}</span></div>
                     <div className="text-[10px] text-gray-600"><p><b>Period:</b> {formatDate(app.internship_start_date)} – {formatDate(app.internship_end_date)}</p><p><b>Progress:</b> {getDay(app.internship_start_date)}</p><p><b>Tasks:</b> {approvedTasks}/{data.tasks.length} approved · <b>MCQ:</b> {latestMcq ? `${latestMcq.score ?? 0}/${latestMcq.total_questions ?? 0}` : 'Pending'}</p></div>
                     <div className="flex flex-wrap gap-1 text-[10px]"><span className="rounded bg-gray-100 px-2 py-1">Project: {latestProject?.status || 'Waiting'}</span><span className="rounded bg-gray-100 px-2 py-1">Payment: {latestPayment?.status || 'Waiting'}</span><span className="rounded bg-gray-100 px-2 py-1">Certificate: {latestCertificate?.status || 'Not generated'}</span></div>
-                    <div className="flex flex-wrap gap-1 lg:justify-end"><button onClick={() => setExpandedId(expanded ? null : app.id)} className="rounded-md border border-[#355E3B] px-2.5 py-1.5 text-[10px] font-bold text-[#355E3B]">{expanded ? 'Close' : 'Details'}</button>{app.status === 'pending' && <><button disabled={busyId === app.id} onClick={() => updateApplicationStatus(app.id, 'approved')} className="rounded-md bg-green-700 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">Approve</button><button disabled={busyId === app.id} onClick={() => updateApplicationStatus(app.id, 'rejected')} className="rounded-md bg-red-600 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">Reject</button></>}{app.status === 'approved' && !offerIssued && <button disabled={busyId === app.id} onClick={() => issueOffer(app.id)} className="rounded-md bg-[#355E3B] px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Working…' : 'Issue Offer'}</button>}</div>
+                    <div className="flex flex-wrap gap-1 lg:justify-end"><button onClick={() => setExpandedId(expanded ? null : app.id)} className="rounded-md border border-[#355E3B] px-2.5 py-1.5 text-[10px] font-bold text-[#355E3B]">{expanded ? 'Close' : 'Details'}</button>{app.status === 'pending' && <><button disabled={busyId === app.id} onClick={() => updateApplicationStatus(app.id, 'approved')} className="rounded-md bg-green-700 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">Approve</button><button disabled={busyId === app.id} onClick={() => updateApplicationStatus(app.id, 'rejected')} className="rounded-md bg-red-600 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">Reject</button></>}</div>
                   </div>
                   {expanded && <div className="mt-3 rounded-lg border border-[#E0E9DE] bg-[#F8FAF7] p-3">
                     <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4"><p><b>Qualification:</b> {app.qualification || '—'}</p><p><b>Institute:</b> {app.institute || '—'}</p><p><b>City:</b> {app.city || '—'}</p><p><b>WhatsApp:</b> {app.whatsapp || '—'}</p><p><b>Applied:</b> {formatDate(app.applied_at)}</p><p><b>Offer issued:</b> {formatDate(app.offer_letter_issued_at)}</p><p><b>Portal deadline:</b> {formatDate(app.portal_deadline_at)}</p><p><b>Offer email log:</b> {offerEmail?.status || 'No matching offer email log'}</p></div>
@@ -300,6 +315,10 @@ setBusyId(null);
                       <div className="rounded-md bg-white p-2"><b className="text-[11px]">Certificate</b><p className="mt-1 text-[10px]">{latestCertificate?.certificate_id || 'Not generated'}</p><p className="text-[10px] text-gray-600">Status: {latestCertificate?.status || 'Waiting'}</p><p className="text-[10px] text-gray-600">Issue date: {formatDate(latestCertificate?.issue_date || null)}</p></div>
                       <div className="rounded-md bg-white p-2"><b className="text-[11px]">Admin Notes</b><p className="mt-1 whitespace-pre-wrap text-[10px] text-gray-600">{app.admin_notes || 'No notes added.'}</p></div>
                     </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[#E0E9DE] pt-3">
+                      <button disabled={busyId === app.id || !latestProject?.id || (!latestProject.submitted_at && !latestProject.submission_pdf_path) || latestProject.status === 'approved'} onClick={() => approveTask(app.id)} className="rounded-lg bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{busyId === app.id ? 'Please wait…' : latestProject?.status === 'approved' ? 'Task Approved' : 'Task Approved'}</button>
+                      <button disabled={busyId === app.id || !latestPayment?.id || !latestPayment.proof_file_path || latestPayment.status === 'approved'} onClick={() => approvePayment(app.id)} className="rounded-lg border border-[#355E3B] bg-white px-3 py-2 text-[11px] font-bold text-[#355E3B] disabled:cursor-not-allowed disabled:opacity-40">{latestPayment?.status === 'approved' ? 'Payment Approved' : 'Payment Approved'}</button>
+                    </div>
                   </div>}
                 </div>;
               })}
@@ -307,7 +326,7 @@ setBusyId(null);
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-3 py-3 text-[11px] text-gray-500"><span>Page {page + 1} of {pageCount} · {PAGE_SIZE} records per page</span><div className="flex gap-2"><button disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))} className="rounded border px-3 py-1.5 font-semibold disabled:opacity-40">Previous</button><button disabled={page + 1 >= pageCount || loading} onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} className="rounded border px-3 py-1.5 font-semibold disabled:opacity-40">Next</button></div></div>
         </section>
-        <p className="text-[10px] text-gray-400">Note: “Offer Issued” is based on the applications record. Actual email delivery is only confirmed when the matching offer email appears as sent in Email Logs. Certificate generation and payment approval actions will be connected in the next workflow update.</p>
+        <p className="text-[10px] text-gray-400">Offer Letter status is synced from the manual Google Apps Script process. Admin actions are limited to project approval and payment approval; all other progress is displayed from Supabase records.</p>
       </main>
     </div>
   );
