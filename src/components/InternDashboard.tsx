@@ -252,6 +252,8 @@ export default function InternDashboard({
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
+  const [projectGenerationBusy, setProjectGenerationBusy] = useState(false);
+  const [projectGenerationMessage, setProjectGenerationMessage] = useState('');
   const [projectSubmissionCount, setProjectSubmissionCount] = useState(0);
   const [mcqTest, setMcqTest] = useState<McqTest | null>(null);
   const [mcqAttemptId, setMcqAttemptId] = useState<string | null>(null);
@@ -881,6 +883,13 @@ export default function InternDashboard({
   );
 
   const startMcqTest = async () => {
+    const alreadyPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
+      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+    );
+    if (alreadyPassed) {
+      setMcqMessage('You have already passed this assessment. Your Final Project is unlocked, so another MCQ attempt is not available.');
+      return;
+    }
     if (attempts.length >= 2 && !mcqAttemptId && !mcqQuestions.length) {
       setMcqMessage('You have used both allowed attempts for this assessment.');
       return;
@@ -1142,7 +1151,7 @@ export default function InternDashboard({
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Your score has been saved, but the assessment service did not return the answer-by-answer review. Please ask the ARSFAMTECH team to enable the review payload in the MCQ submit function.</div>
               )}
             </div>
-            {attempts.length < 2 && (
+            {attempts.length < 2 && !resultPassed && (
               <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start remaining attempt'} <RefreshCw size={16} /></button>
             )}
           </div>
@@ -1166,9 +1175,38 @@ export default function InternDashboard({
     );
   };
 
+  const generateProjectPack = async () => {
+    if (!application?.offer_letter_issued_at) {
+      setProjectGenerationMessage('Your offer letter must be issued before the project guide can be prepared. Please contact the ARSFAMTECH team.');
+      return;
+    }
+
+    setProjectGenerationBusy(true);
+    setProjectGenerationMessage('Preparing your five project options. This may take a little time. Please keep this page open.');
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-project', {
+        body: {
+          action: 'generate',
+          application_id: intern.application_id,
+          email: intern.email,
+          intern_id: intern.intern_id,
+        },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Your project guide could not be prepared. Please try again.');
+      setProjectGenerationMessage(data.already_generated ? 'Your project guide is already ready. Loading it now...' : 'Your project guide is ready. Loading your PDF...');
+      await loadDashboard(true);
+    } catch (error: any) {
+      console.error('Final project guide generation error:', error);
+      setProjectGenerationMessage(error?.message || 'The project guide could not be prepared. Please try again in a moment.');
+    } finally {
+      setProjectGenerationBusy(false);
+    }
+  };
+
   const renderProject = () => {
     const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
-    const hasCurrentProjectPack = Boolean(project?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V1'));
+    const hasCurrentProjectPack = Boolean(project?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V1') && project?.instructions_pdf_path);
     if (!assessmentPassed) return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><ShieldCheck size={28} /></div>
@@ -1179,10 +1217,31 @@ export default function InternDashboard({
     );
     if (!hasCurrentProjectPack) return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><Clock3 size={27} /></div>
-        <h2 className="mt-4 text-center text-xl font-extrabold text-slate-900">Your project pack is being prepared</h2>
-        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Your assessment pass has been recorded. The ARSFAMTECH Internship Department is preparing your five project options. Please refresh this page shortly.</p>
-        <div className="mt-5 text-center"><button type="button" onClick={() => loadDashboard(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#355E3B] px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1]"><RefreshCw size={16} /> Refresh project status</button></div>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FolderKanban size={27} /></div>
+        <p className="mt-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Week 2 · Final Project</p>
+        <h2 className="mt-2 text-center text-xl font-extrabold text-slate-900">Your Final Project Guide</h2>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Congratulations on passing your MCQ assessment. Generate your personalized PDF guide containing five practical project options for your internship field. Read all five and build only ONE project.</p>
+        <div className="mx-auto mt-5 max-w-xl rounded-xl bg-[#F2F6F1] p-4 text-sm leading-6 text-slate-700">
+          <p className="font-bold text-[#355E3B]">How your project options are designed</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Practical, intermediate-level projects—not too easy and not unnecessarily difficult.</li>
+            <li>Useful for ARSFAMTECH's real operations and future services.</li>
+            <li>Realistic to complete during the internship using accessible tools.</li>
+            <li>Each idea includes features, technologies, development steps and expected results.</li>
+          </ul>
+        </div>
+        {!application?.offer_letter_issued_at ? (
+          <p className="mx-auto mt-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-sm leading-6 text-amber-800">Your offer letter must be issued before the project guide can be generated. Please contact the ARSFAMTECH team.</p>
+        ) : (
+          <div className="mt-5 text-center">
+            <button type="button" onClick={generateProjectPack} disabled={projectGenerationBusy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:cursor-wait disabled:opacity-60">
+              {projectGenerationBusy ? <RefreshCw className="animate-spin" size={17} /> : <FileText size={17} />}
+              {projectGenerationBusy ? 'Preparing your PDF...' : 'Generate My Final Project Guide'}
+            </button>
+          </div>
+        )}
+        {projectGenerationMessage && <p className="mx-auto mt-4 max-w-xl rounded-xl border border-[#DCE8DC] bg-[#F7FAF6] p-3 text-center text-sm leading-6 text-[#355E3B]" role="status">{projectGenerationMessage}</p>}
+        <div className="mt-4 text-center"><button type="button" onClick={() => loadDashboard(true)} disabled={refreshing || projectGenerationBusy} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#355E3B] px-4 py-2 text-xs font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50"><RefreshCw size={15} /> Refresh status</button></div>
       </div>
     );
     return (
@@ -1211,16 +1270,6 @@ export default function InternDashboard({
               <StatusBadge status={project.status} />
             </div>
 
-            {project.instructions_text && (
-              <div className="mt-5 rounded-xl bg-[#F2F6F1] p-4">
-                <h4 className="font-bold text-[#355E3B]">
-                  Project instructions
-                </h4>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                  {(() => { try { const parsed = JSON.parse(project.instructions_text || ''); return typeof parsed === 'object' ? JSON.stringify(parsed, null, 2) : project.instructions_text; } catch { return project.instructions_text; } })()}
-                </p>
-              </div>
-            )}
 
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <DateBox label="Project assigned" value={formatDate(project.generated_at)} />
