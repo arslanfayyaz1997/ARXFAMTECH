@@ -326,6 +326,17 @@ export default function InternDashboard({
         if (stateError) throw stateError;
         if (!stateData?.success) throw new Error(stateData?.error || 'Could not load your saved internship progress.');
         serverState = stateData;
+        const savedServerTab = stateData?.portal_state?.last_tab as Tab | undefined;
+        if (savedServerTab && validTabs.includes(savedServerTab)) {
+          activeTabRef.current = savedServerTab;
+          setActiveTab(savedServerTab);
+          try { window.localStorage.setItem(tabStorageKey, savedServerTab); } catch { /* storage may be unavailable */ }
+          window.history.replaceState({ ...(window.history.state || {}), arsFamtechInternPortal: true, internTab: savedServerTab }, '', `#intern-${savedServerTab}`);
+        } else {
+          // Existing browser progress is migrated once; a genuinely new intern starts at Welcome.
+          const firstSavedTab = getSavedTab();
+          void supabase.functions.invoke('generate-project', { body: { action: 'set-tab', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, tab: firstSavedTab } });
+        }
       } catch (stateError) {
         console.error('Could not load authoritative intern progress:', stateError);
         throw stateError;
@@ -547,6 +558,7 @@ export default function InternDashboard({
       activeTabRef.current = tab;
       setActiveTab(tab);
       try { window.localStorage.setItem(tabStorageKey, tab); } catch { /* storage may be unavailable */ }
+      void supabase.functions.invoke('generate-project', { body: { action: 'set-tab', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, tab } }).then(({ error }) => { if (error) console.error('Could not save portal section:', error); });
       window.history.pushState({ arsFamtechInternPortal: true, internTab: tab }, '', `#intern-${tab}`);
     }
     setMobileMenu(false);
@@ -1124,7 +1136,7 @@ export default function InternDashboard({
                     type="button"
                     onClick={submitMcqTest}
                     disabled={mcqBusy || answeredCount !== mcqQuestions.length}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50"
                   >{mcqBusy ? 'Submitting...' : 'Submit assessment'} <CheckCircle2 size={17} /></button>
                 )}
               </div>
@@ -1185,7 +1197,7 @@ export default function InternDashboard({
               )}
             </div>
             {attempts.length < 2 && !resultPassed && (
-              <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start remaining attempt'} <RefreshCw size={16} /></button>
+              <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start remaining attempt'} <RefreshCw size={16} /></button>
             )}
           </div>
         ) : (
@@ -1268,7 +1280,7 @@ export default function InternDashboard({
         <p className="mt-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Week 2 · Final Project</p>
         <h2 className="mt-2 text-center text-xl font-extrabold text-slate-900">Your Final Project Guide</h2>
         <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Your personalized project task is being prepared. You can assign it here when it becomes available.</p>
-        <div className="mt-5 text-center"><button type="button" onClick={generateProjectPack} disabled={projectGenerationBusy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{projectGenerationBusy ? <RefreshCw size={16} className="animate-spin" /> : <FolderKanban size={16} />}{projectGenerationBusy ? 'Preparing your project...' : 'Get My Final Project Guide'}</button></div>
+        <div className="mt-5 text-center"><button type="button" onClick={generateProjectPack} disabled={projectGenerationBusy} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{projectGenerationBusy ? <RefreshCw size={16} className="animate-spin" /> : <FolderKanban size={16} />}{projectGenerationBusy ? 'Preparing your project...' : 'Get My Final Project Guide'}</button></div>
         {projectGenerationMessage && <p className="mt-4 text-center text-sm text-[#355E3B]">{projectGenerationMessage}</p>}
       </div>
     );
@@ -1312,7 +1324,7 @@ export default function InternDashboard({
         </section>
 
         {/* Assigned guide — deliberately no PDF preview */}
-        <section className="rounded-3xl border border-[#DDE8DC] bg-white p-5 shadow-sm sm:p-7">
+        <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#DDE8DC] bg-white p-4 shadow-sm sm:p-6">
           <div className="flex items-start gap-3">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FileText size={23} /></div>
             <div className="min-w-0 flex-1">
@@ -1332,7 +1344,7 @@ export default function InternDashboard({
         </section>
 
         {/* Upload / correction area */}
-        <section className="rounded-3xl border border-[#DDE8DC] bg-white p-5 shadow-sm sm:p-7">
+        <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#DDE8DC] bg-white p-4 shadow-sm sm:p-6">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FolderKanban size={21} /></div>
             <div>
@@ -1356,7 +1368,8 @@ export default function InternDashboard({
                 <p className="font-bold text-slate-800">Need to make a correction?</p>
                 <p className="mt-1">Your report is saved and is already with the ARSFAMTECH review team. Refreshing, logging out or opening your account on another device will not remove it. To send a corrected report, use Replace PDF.</p><p className="mt-2 rounded-lg bg-[#F2F6F1] px-3 py-2 text-xs font-semibold text-[#355E3B]">Already submitted? Please do not submit again. Your report is Under Review. Use Replace PDF only if you need to correct it.</p>
               </div>
-              {!paymentApproved && !['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase()) && <button type="button" onClick={() => setReplaceProjectMode(true)} className="mt-4 mr-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#355E3B] bg-white px-4 py-2.5 text-sm font-bold text-[#355E3B] transition hover:bg-[#F2F6F1]"> <RefreshCw size={16} /> Replace PDF</button>}
+              <div className="mt-4 grid w-full min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+              {!paymentApproved && !['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase()) && <button type="button" onClick={() => setReplaceProjectMode(true)} className="inline-flex min-h-10 w-full min-w-0 items-center justify-center gap-2 rounded-md border border-[#355E3B] bg-white px-3 py-2 text-xs font-bold text-[#355E3B] transition hover:bg-[#F2F6F1] sm:w-auto sm:px-4 sm:text-sm"> <RefreshCw size={16} /> Replace PDF</button>}
               <button type="button" disabled={submissionBusy || paymentApproved || ['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase())} onClick={async () => {
                 if (!window.confirm('Delete your submitted project report? You can upload a corrected PDF afterwards. Your assigned Project Guide will not be deleted.')) return;
                 setSubmissionBusy(true); setSubmissionMessage('');
@@ -1370,14 +1383,15 @@ export default function InternDashboard({
                   console.error('Project deletion error:', error);
                   setSubmissionMessage(error?.message || 'Could not delete your submission. Please try again.');
                 } finally { setSubmissionBusy(false); }
-              }} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              }} className="inline-flex min-h-10 w-full min-w-0 items-center justify-center gap-2 rounded-md border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-4 sm:text-sm">
                 {submissionBusy ? <RefreshCw size={16} className="animate-spin" /> : <X size={16} />} {submissionBusy ? 'Please wait...' : 'Delete My Project'}
               </button>
+              </div>
               {paymentApproved && <p className="mt-3 text-xs text-slate-500">Project changes are locked after payment approval.</p>}
             </div>
           ) : null}
           {(!submitted || replaceProjectMode) && (
-            <form className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" onSubmit={async (event) => {
+            <form className="mt-5 w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5" onSubmit={async (event) => {
               event.preventDefault();
               const form = event.currentTarget;
               const fileInput = form.elements.namedItem('projectPdf') as HTMLInputElement;
@@ -1410,13 +1424,13 @@ export default function InternDashboard({
                 {selectedProjectFileName ? <CheckCircle2 size={30} className="text-[#355E3B]" /> : <FolderKanban size={30} className="text-slate-500" />}
                 <span className="mt-3 max-w-full break-all text-sm font-bold text-slate-900">{selectedProjectFileName || 'Choose your project PDF'}</span>
                 <span className="mt-1 text-xs text-slate-500">{selectedProjectFileName ? 'PDF selected · Click to change file' : 'Your complete project documentation'}</span>
-                <span className="mt-3 rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-bold text-white">Browse files</span>
+                <span className="mt-3 rounded-md bg-[#355E3B] px-4 py-2 text-xs font-bold text-white">Browse files</span>
               </label>
               <input id="projectPdf" name="projectPdf" type="file" accept="application/pdf,.pdf" required className="sr-only" onChange={(event) => setSelectedProjectFileName(event.currentTarget.files?.[0]?.name || '')} />
               {submissionBusy && <div className="mt-4 rounded-xl border border-[#DCE8DC] bg-[#F7FAF6] p-4" role="status" aria-live="polite"><div className="flex items-center gap-3"><RefreshCw size={19} className="animate-spin text-[#355E3B]" /><div><p className="text-sm font-bold text-[#294B30]">Uploading your project...</p><p className="mt-0.5 text-xs text-slate-600">Please keep this page open while we securely upload your PDF.</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-[#E4ECE2]"><div className="h-full w-2/3 rounded-full bg-[#355E3B] animate-pulse" /></div></div>}
               {submissionMessage && !submissionBusy && <p className="mt-4 rounded-xl bg-[#F2F6F1] p-3 text-sm leading-5 text-[#355E3B]" role="status">{submissionMessage}</p>}
               {replaceProjectMode && <button type="button" onClick={() => { setReplaceProjectMode(false); setSelectedProjectFileName(''); }} className="mt-4 mr-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Cancel replacement</button>}
-              <button type="submit" disabled={submissionBusy || !selectedProjectFileName} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#00A63C] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#008F34] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
+              <button type="submit" disabled={submissionBusy || !selectedProjectFileName} className="mt-3 flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-md bg-[#355E3B] px-3 py-2.5 text-xs font-bold leading-5 text-white transition hover:bg-[#294B30] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 sm:text-sm">
                 {submissionBusy ? <><RefreshCw size={17} className="animate-spin" /> Uploading & submitting...</> : <><FileCheck size={17} /> Submit Project for Review</>}
               </button>
             </form>
@@ -1440,7 +1454,7 @@ export default function InternDashboard({
       { title: 'Payment', note: paymentApproved ? 'Approved' : projectApproved ? 'In Progress' : 'Locked', done: paymentApproved },
       { title: 'Certificate', note: certificateClaimPage ? 'Claim page opened' : paymentApproved ? 'Ready to claim' : 'Locked', done: certificateClaimPage },
     ];
-    return <section className="rounded-3xl border border-[#DDE8DC] bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#64816A]">Your journey</p><h3 className="mt-1 text-lg font-extrabold text-slate-900">Internship Progress</h3></div><p className="text-2xl font-extrabold tabular-nums text-[#355E3B]">{progress}%</p></div><div className="mt-4 h-3 overflow-hidden rounded-full bg-[#EEF1EE]"><div className="h-full rounded-full bg-[#355E3B] transition-all duration-700" style={{ width: `${progress}%` }} /></div><div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{stages.map((stage, index) => <div key={stage.title} className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-[#FCFDFC] p-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${stage.done ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{stage.done ? <CheckCircle2 size={17} /> : index + 1}</span><span className="min-w-0"><span className="block text-sm font-bold text-slate-900">{stage.title}</span><span className="mt-1 block text-xs text-slate-500">{stage.note}</span></span></div>)}</div></section>;
+    return <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#DDE8DC] bg-white p-4 shadow-sm sm:p-6"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#64816A]">Your journey</p><h3 className="mt-1 text-lg font-extrabold text-slate-900">Internship Progress</h3></div><p className="text-2xl font-extrabold tabular-nums text-[#355E3B]">{progress}%</p></div><div className="mt-4 h-3 overflow-hidden rounded-full bg-[#EEF1EE]"><div className="h-full rounded-full bg-[#355E3B] transition-all duration-700" style={{ width: `${progress}%` }} /></div><div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{stages.map((stage, index) => <div key={stage.title} className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-[#FCFDFC] p-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${stage.done ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{stage.done ? <CheckCircle2 size={17} /> : index + 1}</span><span className="min-w-0"><span className="block text-sm font-bold text-slate-900">{stage.title}</span><span className="mt-1 block text-xs text-slate-500">{stage.note}</span></span></div>)}</div></section>;
   };
 
   const renderPayment = () => {
@@ -1550,7 +1564,7 @@ export default function InternDashboard({
               <input name="transactionReference" type="text" placeholder="Transaction ID / reference (optional)" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
               <input name="paymentProof" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required className="block w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
               {paymentMessage && <p className="rounded-lg bg-[#F2F6F1] p-3 text-sm text-[#355E3B]">{paymentMessage}</p>}
-              <button type="submit" disabled={paymentBusy} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">
+              <button type="submit" disabled={paymentBusy} className="inline-flex items-center gap-2 rounded-md bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">
                 {paymentBusy ? 'Uploading proof...' : 'Submit payment proof'}
               </button>
             </form>
@@ -1635,7 +1649,7 @@ export default function InternDashboard({
   }[activeTab]();
 
   return (
-    <div className="min-h-screen bg-[#F5F7F4] text-slate-800">
+    <div className="min-h-screen bg-[#F5F7F4] text-slate-800 [&_button]:!rounded-md">
       <div className="flex min-h-screen">
         {mobileMenu && (
           <button
@@ -1725,7 +1739,7 @@ export default function InternDashboard({
             <button
               onClick={handleLogout}
               disabled={logoutLoading}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-green-50/80 transition hover:bg-red-500/15 hover:text-white disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-md px-3 py-3 text-sm font-semibold text-green-50/80 transition hover:bg-red-500/15 hover:text-white disabled:opacity-50"
             >
               <LogOut size={18} />
               {logoutLoading ? 'Logging out...' : 'Logout'}
@@ -1745,7 +1759,7 @@ export default function InternDashboard({
               </button>
               <button
                 onClick={goBack}
-                className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50"
+                className="rounded-md border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50"
                 aria-label="Go back to previous portal section"
                 title="Back"
               >
@@ -1908,7 +1922,7 @@ function QuickLink({
   return (
     <button
       onClick={onClick}
-      className="flex min-h-[105px] flex-col items-start justify-between rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-[#A9C1A9] hover:bg-[#F7FAF6]"
+      className="flex min-h-[105px] flex-col items-start justify-between rounded-md border border-slate-200 bg-white p-4 text-left transition hover:border-[#A9C1A9] hover:bg-[#F7FAF6]"
     >
       <span className="text-[#527B57]">{icon}</span>
       <span className="text-sm font-semibold text-slate-700">{title}</span>
