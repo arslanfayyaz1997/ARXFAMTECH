@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
+  ChevronLeft,
   Clock3,
   CreditCard,
   Download,
@@ -105,6 +106,26 @@ type McqTest = {
   id: string;
   field: string | null;
   status: string;
+};
+
+type McqReviewItem = {
+  id: string;
+  question_text: string;
+  options: string[];
+  selected_answer: string;
+  correct_answer: string;
+  explanation: string;
+  is_correct: boolean;
+};
+
+type McqResult = {
+  score: number;
+  total: number;
+  percentage: number;
+  passed: boolean;
+  attemptNumber: number;
+  review: McqReviewItem[];
+  completedAt: string;
 };
 
 type Tab =
@@ -231,18 +252,30 @@ export default function InternDashboard({
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
+  const [projectSubmissionCount, setProjectSubmissionCount] = useState(0);
   const [mcqTest, setMcqTest] = useState<McqTest | null>(null);
   const [mcqAttemptId, setMcqAttemptId] = useState<string | null>(null);
   const [mcqQuestions, setMcqQuestions] = useState<McqQuestion[]>([]);
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
   const [mcqBusy, setMcqBusy] = useState(false);
   const [mcqMessage, setMcqMessage] = useState('');
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const mcqResultStorageKey = `arsfamtech:intern:mcq-result:${intern.application_id}`;
+  const [mcqResult, setMcqResult] = useState<McqResult | null>(() => {
+    try {
+      const saved = window.localStorage.getItem(mcqResultStorageKey);
+      return saved ? JSON.parse(saved) as McqResult : null;
+    } catch {
+      return null;
+    }
+  });
   const [submissionBusy, setSubmissionBusy] = useState(false);
   const [submissionMessage, setSubmissionMessage] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState('');
 
   const [logoutLoading, setLogoutLoading] = useState(false);
+  const mcqResultStateIsPassed = () => Boolean(mcqResult?.passed);
 
   const loadDashboard = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -311,9 +344,29 @@ export default function InternDashboard({
           ? null
           : certificateResult.data as Certificate | null
       );
-      setAttempts(mcqResult.error ? [] : (mcqResult.data as McqAttempt[] || []));
-      // The deployed Gemini function owns test/attempt creation and returns only safe question fields.
-      // Do not read correct answers or attempt state directly from the browser.
+      const loadedAttempts = mcqResult.error ? [] : (mcqResult.data as McqAttempt[] || []);
+      setAttempts(loadedAttempts);
+      // Restore the pass state from the server record if the intern opens the portal on another device.
+      const passedAttemptIndex = loadedAttempts.findIndex((item) =>
+        Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+      );
+      if (passedAttemptIndex >= 0 && !mcqResultStateIsPassed()) {
+        const passedAttempt = loadedAttempts[passedAttemptIndex];
+        const total = Number(passedAttempt.total_questions || 0);
+        const score = Number(passedAttempt.score || 0);
+        const restoredResult: McqResult = {
+          score,
+          total,
+          percentage: total ? (score / total) * 100 : 0,
+          passed: true,
+          attemptNumber: passedAttemptIndex + 1,
+          review: [],
+          completedAt: passedAttempt.submitted_at || new Date().toISOString(),
+        };
+        setMcqResult(restoredResult);
+        try { window.localStorage.setItem(mcqResultStorageKey, JSON.stringify(restoredResult)); } catch { /* storage may be disabled */ }
+      }
+      // The assessment service keeps answer keys server-side; the browser receives only review-safe data.
 
       const resolveStorageUrl = async (bucket: string, path?: string | null) => {
         if (!path) return null;
@@ -339,11 +392,33 @@ export default function InternDashboard({
           : null
       );
       const loadedProject = projectResult.error ? null : projectResult.data as InternProject | null;
+      const hasCurrentProjectPack = Boolean(loadedProject?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V1'));
       setProjectInstructionsUrl(
-        loadedProject?.instructions_pdf_path
+        hasCurrentProjectPack && loadedProject?.instructions_pdf_path
           ? await resolveStorageUrl('project-instructions', loadedProject.instructions_pdf_path)
           : null
       );
+      if (loadedProject) {
+        const { data: submissionFiles, error: submissionListError } = await supabase.storage
+          .from('project-submissions')
+          .list(intern.application_id, { limit: 100 });
+        if (submissionListError) {
+          console.warn('Could not count project submissions:', submissionListError);
+          try {
+            const savedCount = Number(window.localStorage.getItem(`arsfamtech:project-attempts:${intern.application_id}`) || 0);
+            setProjectSubmissionCount(Math.max(savedCount, loadedProject.submission_pdf_path ? 1 : 0));
+          } catch { setProjectSubmissionCount(loadedProject.submission_pdf_path ? 1 : 0); }
+        } else {
+          const storedCount = Math.max(
+            (submissionFiles || []).filter((file) => /\.pdf$/i.test(file.name)).length,
+            loadedProject.submission_pdf_path ? 1 : 0
+          );
+          setProjectSubmissionCount(storedCount);
+          try { window.localStorage.setItem(`arsfamtech:project-attempts:${intern.application_id}`, String(storedCount)); } catch { /* browser storage may be disabled */ }
+        }
+      } else {
+        setProjectSubmissionCount(0);
+      }
     } catch (error) {
       console.error('Intern dashboard loading error:', error);
       setLoadError('We could not load some of your information. Please refresh the dashboard.');
@@ -427,7 +502,7 @@ export default function InternDashboard({
     { id: 'overview' as Tab, label: 'Overview', icon: Home },
     { id: 'internship' as Tab, label: 'My Internship', icon: GraduationCap },
     { id: 'mcq' as Tab, label: 'MCQ Tests', icon: BookOpen },
-    { id: 'project' as Tab, label: 'My Project', icon: FolderKanban },
+    { id: 'project' as Tab, label: 'Final Project', icon: FolderKanban },
     { id: 'payment' as Tab, label: 'Payment', icon: CreditCard },
     { id: 'certificate' as Tab, label: 'Certificate', icon: Award },
   ];
@@ -813,21 +888,21 @@ export default function InternDashboard({
     setMcqBusy(true);
     setMcqMessage('');
     try {
-      // Existing deployed function resumes an active attempt or creates the next one.
       const { data, error } = await supabase.functions.invoke('generate-mcqs', {
         body: { action: 'start' },
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || data?.message || 'The MCQ assessment could not be prepared.');
       if (!data.attempt_id || !data.test_id || !Array.isArray(data.questions) || !data.questions.length) {
-        throw new Error('Gemini returned an incomplete test response. Please contact the ARSFAMTECH team.');
+        throw new Error('The assessment service returned an incomplete test. Please contact the ARSFAMTECH team.');
       }
       setMcqTest({ id: data.test_id, field: program, status: 'in_progress' });
       setMcqAttemptId(data.attempt_id);
       setMcqQuestions(data.questions as McqQuestion[]);
       setMcqAnswers({});
+      setCurrentQuestionIndex(0);
       if (typeof data.attempt_number === 'number') {
-        setMcqMessage(`Attempt ${data.attempt_number} of ${data.max_attempts || 2} is ready.`);
+        setMcqMessage(`Attempt ${data.attempt_number} of ${data.max_attempts || 2} is ready. Best of luck!`);
       }
     } catch (error: any) {
       console.error('MCQ start error:', error);
@@ -840,7 +915,7 @@ export default function InternDashboard({
   const submitMcqTest = async () => {
     if (!mcqAttemptId || !mcqQuestions.length) return;
     if (Object.keys(mcqAnswers).length !== mcqQuestions.length) {
-      setMcqMessage('Please answer every question before submitting.');
+      setMcqMessage('Please answer all questions before submitting.');
       return;
     }
     setMcqBusy(true);
@@ -851,12 +926,70 @@ export default function InternDashboard({
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || data?.message || 'Your test could not be submitted.');
+
       const score = Number(data.score ?? 0);
       const total = Number(data.total_questions ?? mcqQuestions.length);
-      setMcqMessage(`Attempt submitted. Your score: ${score}/${total}${typeof data.percentage === 'number' ? ` (${data.percentage}%)` : ''}.`);
+      const percentage = Number(data.percentage ?? (total ? (score / total) * 100 : 0));
+      const passed = percentage >= 80;
+      const reviewRoot = data.review ?? data.result_review ?? data.results ?? [];
+      const reviewRows = Array.isArray(reviewRoot)
+        ? reviewRoot
+        : Array.isArray(reviewRoot?.questions)
+          ? reviewRoot.questions
+          : Array.isArray(reviewRoot?.items)
+            ? reviewRoot.items
+            : [];
+
+      const getOptionText = (value: any, options: string[]) => {
+        if (value === null || value === undefined || value === '') return 'Not recorded';
+        if (typeof value === 'number') return options[value] ?? options[value - 1] ?? String(value);
+        const raw = String(value).trim();
+        const letter = raw.match(/^([A-D])(?:[.)])?$/i);
+        if (letter) return options[letter[1].toUpperCase().charCodeAt(0) - 65] ?? raw;
+        const numeric = raw.match(/^(?:option\s*)?(\d+)$/i);
+        if (numeric) return options[Number(numeric[1]) - 1] ?? options[Number(numeric[1])] ?? raw;
+        return raw;
+      };
+
+      const review: McqReviewItem[] = mcqQuestions.map((question, index) => {
+        const rawOptions = question.options;
+        const options = Array.isArray(rawOptions) ? rawOptions.map(String) : Object.values(rawOptions || {}).map(String);
+        const item = reviewRows.find((row: any) => row?.question_id === question.id || row?.id === question.id) || reviewRows[index] || {};
+        const selectedRaw = item.selected_answer ?? item.user_answer ?? item.your_answer ?? item.selected_option ?? item.selected ?? mcqAnswers[question.id];
+        const correctRaw = item.correct_answer ?? item.correct_option_text ?? item.answer_text ?? item.correct_option ?? item.correct_option_index ?? item.answer_index ?? item.answer ?? (typeof item.correct === 'boolean' ? undefined : item.correct);
+        const selectedText = getOptionText(selectedRaw, options);
+        const correctText = getOptionText(correctRaw, options);
+        const explicitCorrect = item.is_correct ?? item.isCorrect ?? (typeof item.correct === 'boolean' ? item.correct : undefined);
+        const isCorrect = typeof explicitCorrect === 'boolean'
+          ? explicitCorrect
+          : selectedText !== 'Not recorded' && selectedText === correctText;
+        return {
+          id: question.id,
+          question_text: String(item.question_text ?? item.question ?? question.question_text),
+          options,
+          selected_answer: selectedText,
+          correct_answer: correctText,
+          explanation: String(item.explanation ?? item.reason ?? item.feedback ?? 'Review the correct option and use this concept in your final project.'),
+          is_correct: isCorrect,
+        };
+      });
+
+      const result: McqResult = {
+        score,
+        total,
+        percentage,
+        passed,
+        attemptNumber: Number(data.attempt_number ?? (attempts.length + 1)),
+        review,
+        completedAt: new Date().toISOString(),
+      };
+      setMcqResult(result);
+      try { window.localStorage.setItem(mcqResultStorageKey, JSON.stringify(result)); } catch { /* browser storage may be disabled */ }
       setMcqQuestions([]);
       setMcqAnswers({});
       setMcqAttemptId(null);
+      setCurrentQuestionIndex(0);
+      setMcqMessage('');
       await loadDashboard(true);
     } catch (error: any) {
       console.error('MCQ submit error:', error);
@@ -866,93 +999,198 @@ export default function InternDashboard({
     }
   };
 
-  const renderMcq = () => (
-    <div className="space-y-6">
-      <SectionHeading
-        eyebrow="Knowledge assessment"
-        title="MCQ Tests"
-        description="Attempt your field-related assessment and review your previous results."
-      />
+  const renderMcq = () => {
+    const answeredCount = Object.keys(mcqAnswers).length;
+    const question = mcqQuestions[currentQuestionIndex];
+    const questionOptions = question
+      ? (Array.isArray(question.options) ? question.options : Object.values(question.options || {}))
+      : [];
+    const resultPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <InfoCard icon={<BookOpen size={20} />} label="Total attempts" value={String(attempts.length)} note="Submitted attempts" />
-        <InfoCard icon={<Target size={20} />} label="Question count" value={String(mcqQuestions.length || 20)} note="Questions in this test" />
-        <InfoCard icon={<CheckCircle2 size={20} />} label="Maximum attempts" value="2" note="Maximum across your assessment" />
-      </div>
+    return (
+      <div className="mx-auto w-full max-w-4xl space-y-5">
+        <SectionHeading
+          eyebrow="Week 1 · Knowledge assessment"
+          title="MCQ Assessment"
+          description="One question at a time. Your progress is saved while you complete this assessment."
+        />
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><BookOpen size={22} /></div>
-          <div><h3 className="font-bold text-slate-900">Week 1 assessment</h3><p className="text-sm text-slate-500">{program}</p></div>
-        </div>
+        {mcqMessage && (
+          <div className="rounded-xl border border-[#DCE8DC] bg-[#F2F6F1] p-3 text-sm text-[#355E3B]" role="status">
+            {mcqMessage}
+          </div>
+        )}
 
-        <div className="mt-5 rounded-xl bg-[#F2F6F1] p-4">
-          <p className="text-sm leading-6 text-slate-600">Read each question carefully, select one answer, and submit your assessment when all questions are complete.</p>
-        </div>
-
-        {mcqMessage && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{mcqMessage}</p>}
-
-        {mcqQuestions.length > 0 ? (
-          <div className="mt-5 space-y-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-              <span>{Object.keys(mcqAnswers).length} of {mcqQuestions.length} answered</span>
-              <span>{Math.round((Object.keys(mcqAnswers).length / mcqQuestions.length) * 100)}%</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#355E3B]" style={{ width: `${(Object.keys(mcqAnswers).length / mcqQuestions.length) * 100}%` }} /></div>
-            {mcqQuestions.map((question, index) => {
-              const rawOptions = question.options;
-              const options = Array.isArray(rawOptions) ? rawOptions : Object.values(rawOptions || {});
-              return (
-                <div key={question.id} className="rounded-xl border border-slate-200 p-4 sm:p-5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">Question {index + 1}</p>
-                  <h4 className="mt-2 font-semibold leading-6 text-slate-900">{question.question_text}</h4>
-                  <div className="mt-4 space-y-2">
-                    {options.map((option, optionIndex) => (
-                      <label key={optionIndex} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition ${mcqAnswers[question.id] === optionIndex ? 'border-[#64816A] bg-[#F0F5EF]' : 'border-slate-200 hover:bg-slate-50'}`}>
-                        <input type="radio" name={`question-${question.id}`} checked={mcqAnswers[question.id] === optionIndex} onChange={() => setMcqAnswers((current) => ({ ...current, [question.id]: optionIndex }))} className="mt-0.5 accent-[#355E3B]" />
-                        <span className="text-slate-700">{option}</span>
-                      </label>
-                    ))}
-                  </div>
+        {mcqQuestions.length > 0 && question ? (
+          <div className="overflow-hidden rounded-2xl border border-[#DCE8DC] bg-white shadow-sm">
+            <div className="bg-[#274A2E] px-4 py-4 text-white sm:px-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-green-100/80">{program} · Assessment</p>
+                  <p className="mt-1 text-sm font-semibold">Question {currentQuestionIndex + 1} of {mcqQuestions.length}</p>
                 </div>
-              );
-            })}
-            <button onClick={submitMcqTest} disabled={mcqBusy} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">
-              {mcqBusy ? 'Submitting...' : 'Submit MCQ Test'} <ChevronRight size={17} />
-            </button>
+                <div className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-right">
+                  <p className="text-lg font-extrabold tabular-nums">{Math.round((answeredCount / mcqQuestions.length) * 100)}%</p>
+                  <p className="text-[10px] text-green-100">Completed</p>
+                </div>
+              </div>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/20">
+                <div className="h-full rounded-full bg-white transition-all" style={{ width: `${((currentQuestionIndex + 1) / mcqQuestions.length) * 100}%` }} />
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-7">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EDF4EC] text-sm font-extrabold text-[#355E3B]">{currentQuestionIndex + 1}</span>
+                <h3 className="pt-1 text-base font-bold leading-7 text-slate-900 sm:text-lg">{question.question_text}</h3>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {questionOptions.map((option, optionIndex) => {
+                  const selected = mcqAnswers[question.id] === optionIndex;
+                  return (
+                    <button
+                      key={optionIndex}
+                      type="button"
+                      onClick={() => setMcqAnswers((current) => ({ ...current, [question.id]: optionIndex }))}
+                      className={`flex min-h-[58px] w-full items-center gap-3 rounded-xl border p-3 text-left transition sm:p-4 ${selected ? 'border-[#527B57] bg-[#F0F5EF] ring-2 ring-[#355E3B]/10' : 'border-slate-200 bg-white hover:border-[#A9C1A9] hover:bg-[#FAFCF9]'}`}
+                    >
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${selected ? 'bg-[#355E3B] text-white' : 'bg-slate-100 text-slate-600'}`}>{String.fromCharCode(65 + optionIndex)}</span>
+                      <span className="min-w-0 flex-1 text-sm leading-6 text-slate-700">{option}</span>
+                      {selected && <CheckCircle2 size={19} className="shrink-0 text-[#355E3B]" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => setCurrentQuestionIndex((index) => Math.max(0, index - 1))}
+                  disabled={currentQuestionIndex === 0 || mcqBusy}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                ><ChevronLeft size={17} /> Previous</button>
+                <p className="text-center text-xs text-slate-500">{answeredCount} / {mcqQuestions.length} answered</p>
+                {currentQuestionIndex < mcqQuestions.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentQuestionIndex((index) => Math.min(mcqQuestions.length - 1, index + 1))}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E]"
+                  >Next question <ChevronRight size={17} /></button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={submitMcqTest}
+                    disabled={mcqBusy || answeredCount !== mcqQuestions.length}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50"
+                  >{mcqBusy ? 'Submitting...' : 'Submit assessment'} <CheckCircle2 size={17} /></button>
+                )}
+              </div>
+              {answeredCount !== mcqQuestions.length && currentQuestionIndex === mcqQuestions.length - 1 && (
+                <p className="mt-3 text-center text-xs text-amber-700">Please answer all {mcqQuestions.length} questions before submitting.</p>
+              )}
+            </div>
+          </div>
+        ) : mcqResult ? (
+          <div className="space-y-5">
+            <div className={`overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-7 ${resultPassed ? 'border-[#C9DDC8] bg-gradient-to-br from-[#F0F7EF] to-white' : 'border-slate-200 bg-white'}`}>
+              <div className="mx-auto max-w-xl text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#355E3B] text-white shadow-sm"><Award size={34} /></div>
+                <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-[#64816A]">Week 1 assessment · Result</p>
+                <h3 className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">{resultPassed ? 'Outstanding work!' : 'Assessment completed'}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{resultPassed ? 'Wah! You did a great job. Your hard work is showing — congratulations!' : 'Thank you for completing your assessment. Review your answers below and keep improving.'}</p>
+                <div className="mx-auto mt-5 grid max-w-sm grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Your score</p><p className="mt-1 text-2xl font-extrabold text-[#355E3B]">{mcqResult.score}/{mcqResult.total}</p></div>
+                  <div className="rounded-xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Percentage</p><p className="mt-1 text-2xl font-extrabold text-[#355E3B]">{Math.round(mcqResult.percentage)}%</p></div>
+                </div>
+                {resultPassed ? (
+                  <div className="mt-5 rounded-xl border border-[#C9DDC8] bg-white p-4 text-left">
+                    <p className="font-bold text-[#355E3B]">Your next milestone is unlocked: Week 2 · Final Project</p>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">Your Final Year Project Pack contains five ideas for your selected field. Choose ONE, complete it, and submit your documentation PDF in the Final Project section. You have up to 3 submission attempts.</p>
+                    <button type="button" onClick={() => selectTab('project')} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] sm:w-auto">Go to Final Project <ChevronRight size={17} /></button>
+                  </div>
+                ) : (
+                  <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your result is recorded. Review the detailed feedback below and use your remaining assessment attempt if available.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div><h3 className="font-bold text-slate-900">Answer review</h3><p className="mt-1 text-xs text-slate-500">See what you selected and which answer was correct.</p></div>
+                <span className="rounded-full bg-[#EDF4EC] px-3 py-1 text-xs font-semibold text-[#355E3B]">Attempt {mcqResult.attemptNumber}</span>
+              </div>
+              {mcqResult.review.length ? (
+                <div className="space-y-4">
+                  {mcqResult.review.map((item, index) => (
+                    <div key={item.id} className={`rounded-xl border p-4 ${item.is_correct ? 'border-green-200 bg-green-50/50' : 'border-red-200 bg-red-50/40'}`}>
+                      <div className="flex items-start gap-2">
+                        {item.is_correct ? <CheckCircle2 className="mt-0.5 shrink-0 text-green-700" size={19} /> : <X className="mt-0.5 shrink-0 text-red-600" size={19} />}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Question {index + 1} · {item.is_correct ? 'Correct' : 'Needs review'}</p>
+                          <h4 className="mt-1 text-sm font-semibold leading-6 text-slate-900">{item.question_text}</h4>
+                          <p className="mt-3 text-xs text-slate-500">Your answer</p><p className={`mt-1 text-sm font-semibold ${item.is_correct ? 'text-green-800' : 'text-red-700'}`}>{item.selected_answer}</p>
+                          {!item.is_correct && <><p className="mt-3 text-xs text-slate-500">Correct answer</p><p className="mt-1 text-sm font-semibold text-green-800">{item.correct_answer}</p></>}
+                          {item.is_correct && <p className="mt-2 text-sm font-medium text-green-800">Correct answer: {item.correct_answer}</p>}
+                          <p className="mt-3 text-sm leading-6 text-slate-600">{item.explanation}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Your score has been saved, but the assessment service did not return the answer-by-answer review. Please ask the ARSFAMTECH team to enable the review payload in the MCQ submit function.</div>
+              )}
+            </div>
+            {attempts.length < 2 && (
+              <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start remaining attempt'} <RefreshCw size={16} /></button>
+            )}
           </div>
         ) : (
-          <div className="mt-5">
-            <button onClick={startMcqTest} disabled={mcqBusy} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">
-              {mcqBusy ? 'Preparing test...' : 'Start / Continue MCQ Test'} <ChevronRight size={17} />
-            </button>
-            {!mcqTest && <p className="mt-3 text-xs text-slate-500">Gemini prepares your field-related assessment when you start the test.</p>}
-          </div>
-        )}
-
-        {attempts.length > 0 && (
-          <div className="mt-7 border-t border-slate-100 pt-5">
-            <h4 className="mb-3 font-bold text-slate-900">Previous attempts</h4>
-            <div className="space-y-3">
-              {attempts.map((attempt, index) => (
-                <div key={attempt.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
-                  <div><p className="font-semibold text-slate-800">Attempt {attempts.length - index}</p><p className="mt-1 text-xs text-slate-500">{formatDate(attempt.submitted_at)}</p></div>
-                  <div className="text-right"><p className="text-lg font-bold text-[#355E3B]">{attempt.score ?? 0}/{attempt.total_questions ?? 20}</p><p className="text-xs text-slate-500">Score</p></div>
-                </div>
-              ))}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+            <div className="mx-auto max-w-lg text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><BookOpen size={27} /></div>
+              <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Week 1 · Assessment</p>
+              <h3 className="mt-2 text-xl font-extrabold text-slate-900">Ready to begin?</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-500">You will answer {mcqQuestions.length || 20} field-related questions, one at a time. No long scrolling is needed. You can move back to change an answer before submitting.</p>
+              <div className="mt-5 grid grid-cols-2 gap-3 text-left">
+                <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Questions</p><p className="mt-1 font-bold text-slate-900">20</p></div>
+                <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Attempts allowed</p><p className="mt-1 font-bold text-slate-900">2</p></div>
+              </div>
+              <button type="button" onClick={startMcqTest} disabled={mcqBusy || attempts.length >= 2} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Preparing your test...' : attempts.length >= 2 ? 'All attempts used' : 'Start MCQ Assessment'} <ChevronRight size={17} /></button>
+              <p className="mt-3 text-xs text-slate-400">Your answers are submitted securely for evaluation.</p>
             </div>
           </div>
         )}
       </div>
-    </div>
-  );
+    );
+  };
 
-  const renderProject = () => (
+  const renderProject = () => {
+    const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
+    const hasCurrentProjectPack = Boolean(project?.instructions_text?.includes('ARSFAMTECH_FINAL_YEAR_PACK_V1'));
+    if (!assessmentPassed) return (
+      <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><ShieldCheck size={28} /></div>
+        <h2 className="mt-4 text-center text-xl font-extrabold text-slate-900">Final Project is locked</h2>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Complete your Week 1 MCQ Assessment and achieve at least 80%. Once you pass, your personalized Final Year Project Pack will be prepared and made available here.</p>
+        <div className="mt-5 text-center"><button type="button" onClick={() => selectTab('mcq')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E]">Go to MCQ Assessment <ChevronRight size={17} /></button></div>
+      </div>
+    );
+    if (!hasCurrentProjectPack) return (
+      <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><Clock3 size={27} /></div>
+        <h2 className="mt-4 text-center text-xl font-extrabold text-slate-900">Your project pack is being prepared</h2>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Your assessment pass has been recorded. The ARSFAMTECH Internship Department is preparing your five project options. Please refresh this page shortly.</p>
+        <div className="mt-5 text-center"><button type="button" onClick={() => loadDashboard(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#355E3B] px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1]"><RefreshCw size={16} /> Refresh project status</button></div>
+      </div>
+    );
+    return (
     <div className="space-y-6">
       <SectionHeading
         eyebrow="Practical learning"
-        title="My Project"
-        description="Your personalized project instructions, submission status, and team feedback."
+        title="Week 2 · Final Project"
+        description="Choose one of five field-specific project ideas, complete your selected project, and submit the final documentation PDF."
       />
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -961,10 +1199,10 @@ export default function InternDashboard({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">
-                  Assigned project
+                  Official project idea pack
                 </p>
                 <h3 className="mt-2 text-xl font-bold text-slate-900">
-                  {project.title || 'Your assigned project'}
+                  {project.title || 'Five Final Year Project Options'}
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
                   {project.field || program}
@@ -979,7 +1217,7 @@ export default function InternDashboard({
                   Project instructions
                 </h4>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                  {project.instructions_text}
+                  {(() => { try { const parsed = JSON.parse(project.instructions_text || ''); return typeof parsed === 'object' ? JSON.stringify(parsed, null, 2) : project.instructions_text; } catch { return project.instructions_text; } })()}
                 </p>
               </div>
             )}
@@ -990,16 +1228,21 @@ export default function InternDashboard({
             </div>
 
             {projectInstructionsUrl && (
-              <button
-                onClick={() => openDocument(projectInstructionsUrl)}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E]"
-              >
-                <Download size={17} /> View / Download project instructions PDF
-              </button>
+              <div className="mt-5 overflow-hidden rounded-xl border border-[#DCE8DC] bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F2F6F1] p-4">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#355E3B]"><FileText size={18} /> Official Final Project PDF</div>
+                  <button
+                    type="button"
+                    onClick={() => openDocument(projectInstructionsUrl)}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#274A2E]"
+                  ><Download size={15} /> Open / Download PDF</button>
+                </div>
+                <iframe title="Week 2 Final Project Instructions PDF" src={projectInstructionsUrl} className="h-[62vh] min-h-[420px] w-full bg-slate-100" />
+              </div>
             )}
-            {!projectInstructionsUrl && project.instructions_text && (
+            {!projectInstructionsUrl && (
               <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                Your project instructions are available above. The official PDF is being prepared by the ARSFAMTECH team and will appear here when uploaded.
+                {project.instructions_pdf_path ? 'The project PDF could not be opened. Please refresh the portal or contact the ARSFAMTECH team.' : 'Your personalized project pack is being prepared by the ARSFAMTECH Internship Department. Please refresh this page in a moment.'}
               </p>
             )}
 
@@ -1033,8 +1276,10 @@ export default function InternDashboard({
             )}
 
             <div className="mt-6 rounded-xl border border-slate-200 p-4 sm:p-5">
-              <h4 className="font-bold text-slate-900">Submit your completed project</h4>
-              <p className="mt-1 text-sm leading-6 text-slate-500">Upload your project as a PDF. Your submission will be sent to the ARSFAMTECH team for review.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h4 className="font-bold text-slate-900">Submit your final project</h4><p className="mt-1 text-sm leading-6 text-slate-500">Upload your completed work as a PDF for the ARSFAMTECH team to review.</p></div>
+                <span className="rounded-full bg-[#EDF4EC] px-3 py-1.5 text-xs font-bold text-[#355E3B]">{Math.min(projectSubmissionCount, 3)} / 3 attempts used</span>
+              </div>
               <form className="mt-4 space-y-3" onSubmit={async (event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
@@ -1045,8 +1290,18 @@ export default function InternDashboard({
                 if (file.size > 15 * 1024 * 1024) { setSubmissionMessage('PDF must be 15 MB or smaller.'); return; }
                 setSubmissionBusy(true); setSubmissionMessage('');
                 try {
-                  const path = `${intern.application_id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-                  const { error: uploadError } = await supabase.storage.from('project-submissions').upload(path, file, { contentType: 'application/pdf', upsert: true });
+                  const { data: existingFiles, error: countError } = await supabase.storage.from('project-submissions').list(intern.application_id, { limit: 100 });
+                  let usedAttempts = projectSubmissionCount;
+                  if (countError) {
+                    console.warn('Could not verify project attempt count from Storage:', countError);
+                    try { usedAttempts = Math.max(usedAttempts, Number(window.localStorage.getItem(`arsfamtech:project-attempts:${intern.application_id}`) || 0)); } catch { /* use loaded count */ }
+                  } else {
+                    usedAttempts = Math.max(usedAttempts, (existingFiles || []).filter((item) => /\.pdf$/i.test(item.name)).length);
+                  }
+                  if (usedAttempts >= 3) throw new Error('You have used all 3 project submission attempts. Please wait for the ARSFAMTECH team review.');
+                  const attemptNumber = usedAttempts + 1;
+                  const path = `${intern.application_id}/attempt-${attemptNumber}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+                  const { error: uploadError } = await supabase.storage.from('project-submissions').upload(path, file, { contentType: 'application/pdf', upsert: false });
                   if (uploadError) throw uploadError;
                   const { error: updateError } = await supabase.from('intern_projects').update({
                     submission_pdf_path: path,
@@ -1055,7 +1310,10 @@ export default function InternDashboard({
                     submitted_at: new Date().toISOString(),
                   }).eq('id', project.id).eq('application_id', intern.application_id);
                   if (updateError) throw updateError;
-                  setSubmissionMessage('Project submitted successfully. The team will review your work.');
+                  const submittedAttempt = usedAttempts + 1;
+                  setProjectSubmissionCount(submittedAttempt);
+                  try { window.localStorage.setItem(`arsfamtech:project-attempts:${intern.application_id}`, String(submittedAttempt)); } catch { /* browser storage may be disabled */ }
+                  setSubmissionMessage(`Final Project submitted successfully (Attempt ${submittedAttempt} of 3). The ARSFAMTECH team will review your work.`);
                   await loadDashboard(true);
                 } catch (error: any) {
                   console.error('Project submission error:', error);
@@ -1065,8 +1323,8 @@ export default function InternDashboard({
                 <input name="projectPdf" type="file" accept="application/pdf,.pdf" required className="block w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
                 <textarea name="projectNotes" rows={3} placeholder="Add a short note about your project (optional)" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
                 {submissionMessage && <p className="rounded-lg bg-[#F2F6F1] p-3 text-sm text-[#355E3B]">{submissionMessage}</p>}
-                <button type="submit" disabled={submissionBusy || ['approved', 'completed'].includes((project.status || '').toLowerCase())} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:opacity-50">
-                  {submissionBusy ? 'Submitting...' : 'Submit project for review'}
+                <button type="submit" disabled={submissionBusy || projectSubmissionCount >= 3 || ['approved', 'completed'].includes((project.status || '').toLowerCase())} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:opacity-50">
+                  {submissionBusy ? 'Submitting...' : projectSubmissionCount >= 3 ? 'All 3 attempts used' : `Submit project · Attempt ${projectSubmissionCount + 1} of 3`}
                 </button>
               </form>
             </div>
@@ -1074,13 +1332,14 @@ export default function InternDashboard({
         ) : (
           <EmptyState
             icon={<FolderKanban size={30} />}
-            title="Your project is not assigned yet"
-            description="After your Week 1 assessment, your personalized AI-generated project instructions will appear here."
+            title="Your Week 2 project is being prepared"
+            description="Your personalized five-option project pack is being prepared. Please refresh the portal shortly."
           />
         )}
       </div>
     </div>
-  );
+    );
+  };
 
   const renderPayment = () => {
     const projectApproved = (project?.status || '').toLowerCase() === 'approved';
