@@ -273,7 +273,6 @@ export default function InternDashboard({
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
   const [projectGenerationBusy, setProjectGenerationBusy] = useState(false);
   const [projectGenerationMessage, setProjectGenerationMessage] = useState('');
-  const [projectSubmissionCount, setProjectSubmissionCount] = useState(0);
   const [mcqTest, setMcqTest] = useState<McqTest | null>(null);
   const [mcqAttemptId, setMcqAttemptId] = useState<string | null>(null);
   const [mcqQuestions, setMcqQuestions] = useState<McqQuestion[]>([]);
@@ -435,27 +434,7 @@ export default function InternDashboard({
       }
       setProject(loadedProject);
       setProjectInstructionsUrl(projectGuideUrl);
-      if (loadedProject) {
-        const { data: submissionFiles, error: submissionListError } = await supabase.storage
-          .from('project-submissions')
-          .list(intern.application_id, { limit: 100 });
-        if (submissionListError) {
-          console.warn('Could not count project submissions:', submissionListError);
-          try {
-            const savedCount = Number(window.localStorage.getItem(`arsfamtech:project-attempts:${intern.application_id}`) || 0);
-            setProjectSubmissionCount(Math.max(savedCount, loadedProject.submission_pdf_path ? 1 : 0));
-          } catch { setProjectSubmissionCount(loadedProject.submission_pdf_path ? 1 : 0); }
-        } else {
-          const storedCount = Math.max(
-            (submissionFiles || []).filter((file) => /\.pdf$/i.test(file.name)).length,
-            loadedProject.submission_pdf_path ? 1 : 0
-          );
-          setProjectSubmissionCount(storedCount);
-          try { window.localStorage.setItem(`arsfamtech:project-attempts:${intern.application_id}`, String(storedCount)); } catch { /* browser storage may be disabled */ }
-        }
-      } else {
-        setProjectSubmissionCount(0);
-      }
+
     } catch (error) {
       console.error('Intern dashboard loading error:', error);
       setLoadError('We could not load some of your information. Please refresh the dashboard.');
@@ -1287,6 +1266,40 @@ export default function InternDashboard({
         description="Your project task has been assigned. Download the official brief, complete your project, and submit the final documentation PDF here."
       />
 
+      {(() => {
+        const projectApproved = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
+        const paymentApproved = projectApproved && (payment?.status || '').toLowerCase() === 'approved';
+        const certificateIssued = paymentApproved && Boolean(certificate && ['issued', 'approved', 'completed'].includes((certificate.status || '').toLowerCase()));
+        const progress = certificateIssued ? 100 : paymentApproved ? 75 : projectApproved ? 50 : 25;
+        const stages = [
+          { title: 'Internship Started', note: 'Started', done: true },
+          { title: 'Project Approved', note: projectApproved ? 'Approved' : project?.submission_pdf_path ? 'Under review' : 'Awaiting submission', done: projectApproved },
+          { title: 'Payment Approved', note: paymentApproved ? 'Approved' : projectApproved ? 'Payment unlocked' : 'Locked', done: paymentApproved },
+          { title: 'Certificate Issued', note: certificateIssued ? 'Available' : 'Final stage', done: certificateIssued },
+        ];
+        return (
+          <div className="rounded-2xl border border-[#DCE8DC] bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#64816A]">Your journey</p><h3 className="mt-1 text-lg font-bold text-slate-900">Internship Progress</h3></div>
+              <p className="text-2xl font-extrabold tabular-nums text-[#355E3B]">{progress}%</p>
+            </div>
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#EAF0E8]"><div className="h-full rounded-full bg-[#355E3B] transition-all duration-500" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
+              {stages.map((stage, index) => (
+                <div key={stage.title} className="flex items-start gap-2.5">
+                  <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${stage.done ? 'bg-[#E5F0E3] text-[#355E3B]' : index === 1 && project?.submission_pdf_path ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-400'}`}>
+                    {stage.done ? <CheckCircle2 size={16} /> : index === 1 && project?.submission_pdf_path ? <Clock3 size={15} /> : <ShieldCheck size={15} />}
+                  </span>
+                  <span className="min-w-0"><span className="block text-xs font-bold text-slate-800">{stage.title}</span><span className="mt-0.5 block text-[11px] text-slate-500">{stage.note}</span></span>
+                </div>
+              ))}
+            </div>
+            {project?.submission_pdf_path && !projectApproved && <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-800">Your report has been received. Progress will move to 50% after the ARSFAMTECH team approves your project.</p>}
+            {projectApproved && !paymentApproved && <p className="mt-4 rounded-xl bg-[#F2F6F1] px-3 py-2.5 text-xs leading-5 text-[#355E3B]">Your project is approved. Complete your payment for further process.</p>}
+          </div>
+        );
+      })()}
+
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         {project ? (
           <>
@@ -1342,16 +1355,6 @@ export default function InternDashboard({
               </div>
             )}
 
-            {project.submission_notes && (
-              <div className="mt-4">
-                <p className="text-sm font-semibold text-slate-800">
-                  Your submission notes
-                </p>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                  {project.submission_notes}
-                </p>
-              </div>
-            )}
 
             {project.admin_feedback && (
               <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50 p-4">
@@ -1362,73 +1365,109 @@ export default function InternDashboard({
               </div>
             )}
 
-            <div className="mt-6 rounded-xl border border-slate-200 p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h4 className="font-bold text-slate-900">Submit your final project</h4><p className="mt-1 text-sm leading-6 text-slate-500">Upload your final project report in PDF format and share your source-code or project link, if available.</p></div>
-                <span className="rounded-full bg-[#EDF4EC] px-3 py-1.5 text-xs font-bold text-[#355E3B]">{Math.min(projectSubmissionCount, 3)} / 3 attempts used</span>
+            {project.submission_pdf_path && (
+              <div className="mt-5 rounded-2xl border border-[#DCE8DC] bg-[#F7FAF6] p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-[#24452B]">Your submitted project report</p>
+                    <p className="mt-1 text-xs text-slate-500">{project.status?.toLowerCase() === 'approved' ? 'Approved by ARSFAMTECH' : 'Submitted successfully · Awaiting team review'}</p>
+                  </div>
+                  <StatusBadge status={project.status} />
+                </div>
+                <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#E1E9DF] bg-white p-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FCEEEE] text-red-600"><FileText size={21} /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-800">{project.submission_pdf_path.split('/').pop()}</p>
+                    <p className="text-xs text-slate-500">PDF project report</p>
+                  </div>
+                  <CheckCircle2 size={19} className="shrink-0 text-[#355E3B]" />
+                </div>
+                <p className="mt-3 text-xs leading-5 text-slate-600">Submitted the wrong file? You can delete this submission and upload a corrected report. Your assigned Project Guide will remain unchanged.</p>
+                <button
+                  type="button"
+                  disabled={submissionBusy || (payment?.status || '').toLowerCase() === 'approved' || ['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase())}
+                  onClick={async () => {
+                    if (!window.confirm('Delete your submitted project report? You can upload a corrected PDF afterwards. Your assigned Project Guide will not be deleted.')) return;
+                    setSubmissionBusy(true); setSubmissionMessage('');
+                    try {
+                      const { data, error } = await supabase.functions.invoke('generate-project', {
+                        body: { action: 'delete-submission', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+                      });
+                      if (error) throw error;
+                      if (!data?.success) throw new Error(data?.error || 'Your project report could not be deleted.');
+                      setSubmissionMessage(data.message || 'Your submission has been deleted. You can upload a corrected PDF now.');
+                      await loadDashboard(true);
+                    } catch (error: any) {
+                      console.error('Project deletion error:', error);
+                      setSubmissionMessage(error?.message || 'Could not delete your submission. Please try again.');
+                    } finally { setSubmissionBusy(false); }
+                  }}
+                  className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                ><X size={15} /> {submissionBusy ? 'Please wait...' : 'Delete My Project'}</button>
+                {((payment?.status || '').toLowerCase() === 'approved' || ['issued', 'approved', 'completed'].includes((certificate?.status || '').toLowerCase())) && <p className="mt-2 text-xs text-slate-500">Project changes are locked after payment approval or certificate issuance. Contact ARSFAMTECH if a correction is essential.</p>}
               </div>
-              <form className="mt-4 space-y-3" onSubmit={async (event) => {
+            )}
+
+            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">Final submission</p>
+                  <h4 className="mt-1 text-lg font-bold text-slate-900">{project.submission_pdf_path ? 'Upload a corrected report' : 'Submit your final project'}</h4>
+                  <p className="mt-1 max-w-xl text-sm leading-6 text-slate-500">Upload one PDF only. Include your project introduction, purpose, features, screenshots, tools and any relevant GitHub, live demo or Google Drive links inside the report.</p>
+                </div>
+                <span className="rounded-full bg-[#EDF4EC] px-3 py-1.5 text-xs font-bold text-[#355E3B]">PDF · Max 15 MB</span>
+              </div>
+              <form className="mt-4 space-y-4" onSubmit={async (event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
                 const fileInput = form.elements.namedItem('projectPdf') as HTMLInputElement;
-                const notesInput = form.elements.namedItem('projectNotes') as HTMLTextAreaElement;
-                const sourceLinkInput = form.elements.namedItem('sourceCodeLink') as HTMLInputElement;
                 const file = fileInput.files?.[0];
                 if (!file || file.type !== 'application/pdf') { setSubmissionMessage('Please select a PDF file.'); return; }
                 if (file.size > 15 * 1024 * 1024) { setSubmissionMessage('PDF must be 15 MB or smaller.'); return; }
                 setSubmissionBusy(true); setSubmissionMessage('');
                 try {
-                  const { data: existingFiles, error: countError } = await supabase.storage.from('project-submissions').list(intern.application_id, { limit: 100 });
-                  let usedAttempts = projectSubmissionCount;
-                  if (countError) {
-                    console.warn('Could not verify project attempt count from Storage:', countError);
-                    try { usedAttempts = Math.max(usedAttempts, Number(window.localStorage.getItem(`arsfamtech:project-attempts:${intern.application_id}`) || 0)); } catch { /* use loaded count */ }
-                  } else {
-                    usedAttempts = Math.max(usedAttempts, (existingFiles || []).filter((item) => /\.pdf$/i.test(item.name)).length);
-                  }
-                  if (usedAttempts >= 3) throw new Error('You have used all 3 project submission attempts. Please wait for the ARSFAMTECH team review.');
-                  const attemptNumber = usedAttempts + 1;
-                  const path = `${intern.application_id}/attempt-${attemptNumber}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+                  const path = `${intern.application_id}/project-report-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
                   const { error: uploadError } = await supabase.storage.from('project-submissions').upload(path, file, { contentType: 'application/pdf', upsert: false });
                   if (uploadError) throw uploadError;
+                  const previousPath = project.submission_pdf_path;
                   const { error: updateError } = await supabase.from('intern_projects').update({
                     submission_pdf_path: path,
-                    submission_notes: [
-                      notesInput.value.trim(),
-                      sourceLinkInput.value.trim() ? `Source code: ${sourceLinkInput.value.trim()}` : '',
-                    ].filter(Boolean).join('\n\n') || null,
+                    submission_notes: null,
                     status: 'submitted',
                     submitted_at: new Date().toISOString(),
+                    reviewed_at: null,
+                    admin_feedback: null,
                   }).eq('id', project.id).eq('application_id', intern.application_id);
-                  if (updateError) throw updateError;
-                  const submittedAttempt = usedAttempts + 1;
-                  setProjectSubmissionCount(submittedAttempt);
-                  try { window.localStorage.setItem(`arsfamtech:project-attempts:${intern.application_id}`, String(submittedAttempt)); } catch { /* browser storage may be disabled */ }
-                  setSubmissionMessage(`Final Project submitted successfully (Attempt ${submittedAttempt} of 3). The ARSFAMTECH team will review your work.`);
+                  if (updateError) {
+                    await supabase.storage.from('project-submissions').remove([path]);
+                    throw updateError;
+                  }
+                  if (previousPath && previousPath !== path) {
+                    const { error: oldFileError } = await supabase.storage.from('project-submissions').remove([previousPath]);
+                    if (oldFileError) console.warn('New report saved, but old report cleanup failed:', oldFileError);
+                  }
+                  setSubmissionMessage('Your final project report has been submitted successfully. The ARSFAMTECH team will review it.');
                   await loadDashboard(true);
                 } catch (error: any) {
                   console.error('Project submission error:', error);
                   setSubmissionMessage(error?.message || 'Could not submit your project. Please try again.');
                 } finally { setSubmissionBusy(false); }
               }}>
-                <div>
-                  <label htmlFor="projectPdf" className="mb-2 block text-sm font-semibold text-slate-700">1. Final Project Documentation (PDF) *</label>
-                  <input id="projectPdf" name="projectPdf" type="file" accept="application/pdf,.pdf" required className="block w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
-                  <p className="mt-1 text-xs text-slate-500">Upload your project report as a PDF (maximum 15 MB).</p>
+                <div className="rounded-2xl border border-dashed border-[#A8C6A5] bg-[#F7FAF6] p-4">
+                  <label htmlFor="projectPdf" className="flex cursor-pointer flex-col items-center justify-center gap-2 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#355E3B] shadow-sm"><FolderKanban size={23} /></span>
+                    <span className="text-sm font-bold text-[#294B30]">Choose your project report PDF</span>
+                    <span className="text-xs text-slate-500">PDF format only · Maximum file size 15 MB</span>
+                    <span className="mt-1 rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-semibold text-white">Browse files</span>
+                  </label>
+                  <input id="projectPdf" name="projectPdf" type="file" accept="application/pdf,.pdf" required className="sr-only" />
                 </div>
-                <div>
-                  <label htmlFor="sourceCodeLink" className="mb-2 block text-sm font-semibold text-slate-700">2. Source Code / Project Link (optional)</label>
-                  <input id="sourceCodeLink" name="sourceCodeLink" type="url" placeholder="https://github.com/username/project or Google Drive link" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
-                  <p className="mt-1 text-xs text-slate-500">Add your GitHub repository or Google Drive link if your project includes source files or design assets.</p>
-                </div>
-                <div>
-                  <label htmlFor="projectNotes" className="mb-2 block text-sm font-semibold text-slate-700">3. Project Notes (optional)</label>
-                  <textarea id="projectNotes" name="projectNotes" rows={3} placeholder="Briefly describe what you completed or add any details for the reviewer." className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
-                </div>
-                {submissionMessage && <p className="rounded-lg bg-[#F2F6F1] p-3 text-sm text-[#355E3B]">{submissionMessage}</p>}
-                <button type="submit" disabled={submissionBusy || projectSubmissionCount >= 3 || ['approved', 'completed'].includes((project.status || '').toLowerCase())} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:opacity-50">
-                  {submissionBusy ? 'Submitting...' : projectSubmissionCount >= 3 ? 'All 3 attempts used' : `Submit project · Attempt ${projectSubmissionCount + 1} of 3`}
+                {submissionMessage && <p className="rounded-xl bg-[#F2F6F1] p-3 text-sm leading-5 text-[#355E3B]" role="status">{submissionMessage}</p>}
+                <button type="submit" disabled={submissionBusy || ['approved', 'completed'].includes((project.status || '').toLowerCase())} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50">
+                  {submissionBusy ? <RefreshCw size={16} className="animate-spin" /> : <FileCheck size={16} />}
+                  {submissionBusy ? 'Submitting...' : project.submission_pdf_path ? 'Replace Project PDF' : 'Submit Final Project'}
                 </button>
+                {['approved', 'completed'].includes((project.status || '').toLowerCase()) && <p className="text-xs text-emerald-700">Your project has been approved. Contact the ARSFAMTECH team if you need to make a correction.</p>}
               </form>
             </div>
           </>
