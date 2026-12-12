@@ -1272,7 +1272,6 @@ function How() {
     </section>
   );
 }
-<ApprovedInternExperiences />
 /* ================= FOUNDER ================= */
 
 function Founder() {
@@ -1743,6 +1742,7 @@ if (
         <Services />
         <Courses />
         <How />
+        <ApprovedInternExperiences />
         <Founder />
         <Projects />
         <Partners />
