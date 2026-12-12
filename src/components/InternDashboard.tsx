@@ -297,6 +297,14 @@ export default function InternDashboard({
   const [submissionHistory, setSubmissionHistory] = useState<any[]>([]);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState('');
+  const [selectedPaymentFile, setSelectedPaymentFile] = useState<File | null>(null);
+  const [paymentPreviewUrl, setPaymentPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
+    };
+  }, [paymentPreviewUrl]);
 
   const [logoutLoading, setLogoutLoading] = useState(false);
   const mcqResultStateIsPassed = () => Boolean(mcqResult?.passed);
@@ -1526,7 +1534,7 @@ export default function InternDashboard({
     return (
       <div className="space-y-6">
         <JourneyProgressCard />
-        <SectionHeading eyebrow="ARSFAMTECH · Intern Portal" title="Payment" description="Complete your payment to proceed towards certification." />
+        <SectionHeading eyebrow="ARSFAMTECH · Intern Portal" title="Payment" description="Submit your certification fee securely and upload your transaction receipt for verification." />
 
         <section className="overflow-hidden rounded-3xl border border-[#DDE8DC] bg-white shadow-sm">
           <div className="bg-gradient-to-br from-[#274A2E] via-[#355E3B] to-[#527B57] px-5 py-6 text-white sm:px-7">
@@ -1534,7 +1542,7 @@ export default function InternDashboard({
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-green-100/80">ARSFAMTECH</p>
                 <h3 className="mt-2 text-xl font-extrabold">Certification Fee</h3>
-                <p className="mt-1 text-sm text-green-50/85">Complete your payment to proceed towards certification.</p>
+                <p className="mt-1 text-sm text-green-50/85">Submit your certification fee securely and upload your transaction receipt for verification.</p>
               </div>
               <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white">Payment Unlocked</span>
             </div>
@@ -1547,8 +1555,8 @@ export default function InternDashboard({
 
           <div className="space-y-6 p-5 sm:p-7">
             <div>
-              <h4 className="text-base font-extrabold text-slate-900">Choose your payment method</h4>
-              <p className="mt-1 text-sm text-slate-500">Transfer the exact amount using either one of the following methods.</p>
+              <h4 className="text-base font-extrabold text-slate-900">Available Payment Methods</h4>
+              <p className="mt-1 text-sm text-slate-500">Please transfer the exact amount to one of the accounts below. Make sure the account title is correct before confirming your transaction.</p>
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
@@ -1575,12 +1583,12 @@ export default function InternDashboard({
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-              <h4 className="font-extrabold text-slate-900">Payment instructions</h4>
+              <h4 className="font-extrabold text-slate-900">How to Complete Your Payment</h4>
               <ol className="mt-3 space-y-2.5 text-sm leading-6 text-slate-600">
-                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">1</span><span>UBL ya Easypaisa mein se kisi ek method ko select karein.</span></li>
-                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">2</span><span>PKR 300 transfer karein.</span></li>
-                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">3</span><span>Successful transaction ka screenshot save karein.</span></li>
-                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">4</span><span>Neeche screenshot upload karke submit karein.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">1</span><span>Select either UBL Bank Transfer or Easypaisa.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">2</span><span>Transfer the exact amount of <strong>PKR 300</strong>.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">3</span><span>Save a clear screenshot of your successful transaction.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">4</span><span>Upload the screenshot below and submit it for admin verification.</span></li>
               </ol>
             </div>
 
@@ -1600,53 +1608,155 @@ export default function InternDashboard({
             ) : paymentPending ? (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><div className="flex items-center gap-2"><Clock3 size={19} className="text-amber-700" /><h4 className="font-extrabold text-amber-900">Awaiting Admin Verification</h4></div><p className="mt-1 text-sm leading-6 text-amber-800">Your payment screenshot has been submitted. The ARSFAMTECH team will review it and update your portal status.</p></div>
             ) : (
-              <form className="space-y-4 rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5" onSubmit={async (event) => {
+              <form className="space-y-5 rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-6" onSubmit={async (event) => {
                 event.preventDefault();
-                const form = event.currentTarget;
-                const fileInput = form.elements.namedItem('paymentProof') as HTMLInputElement;
-                const file = fileInput.files?.[0];
+                const file = selectedPaymentFile;
                 if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                  setPaymentMessage('Please upload a JPG, PNG, or WEBP transaction screenshot.');
+                  setPaymentMessage('Error: Please select a JPG, PNG, or WEBP transaction receipt.');
                   return;
                 }
                 if (file.size > 10 * 1024 * 1024) {
-                  setPaymentMessage('Your payment screenshot must be 10 MB or smaller.');
+                  setPaymentMessage('Error: The receipt must be 10 MB or smaller.');
                   return;
                 }
+
                 setPaymentBusy(true);
-                setPaymentMessage('');
+                setPaymentMessage('Uploading your receipt…');
+                let uploadedPath: string | null = null;
                 try {
                   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-                  const path = `${intern.application_id}/${Date.now()}-${safeName}`;
-                  const { error: uploadError } = await supabase.storage.from('payment-proofs').upload(path, file, { contentType: file.type, upsert: false });
-                  if (uploadError) throw uploadError;
+                  uploadedPath = `${intern.application_id}/${Date.now()}-${safeName}`;
+                  const { error: uploadError } = await supabase.storage
+                    .from('payment-proofs')
+                    .upload(uploadedPath, file, { contentType: file.type, upsert: false });
+                  if (uploadError) {
+                    throw new Error(`Receipt upload failed: ${uploadError.message}`);
+                  }
+
+                  setPaymentMessage('Receipt uploaded. Sending it for verification…');
                   const { data, error: submitError } = await supabase.functions.invoke('generate-project', {
                     body: {
                       action: 'submit-payment',
                       application_id: intern.application_id,
                       email: intern.email,
                       intern_id: intern.intern_id,
-                      storage_path: path,
+                      storage_path: uploadedPath,
                       file_name: file.name,
                     },
                   });
-                  if (submitError || !data?.success) {
-                    await supabase.storage.from('payment-proofs').remove([path]);
-                    throw new Error(data?.error || submitError?.message || 'Payment submit nahi ho saka. Dobara koshish karein.');
+
+                  if (submitError) {
+                    let serverMessage = submitError.message || 'The payment service rejected the request.';
+                    const response = (submitError as any).context;
+                    if (response && typeof response.clone === 'function') {
+                      const responseText = await response.clone().text().catch(() => '');
+                      if (responseText) {
+                        try {
+                          const payload = JSON.parse(responseText);
+                          serverMessage = payload.error || payload.message || responseText;
+                          if (payload.stage) serverMessage += ` (Stage: ${payload.stage})`;
+                          if (payload.code) serverMessage += ` (Code: ${payload.code})`;
+                          if (payload.details) serverMessage += ` — ${payload.details}`;
+                        } catch {
+                          serverMessage = responseText;
+                        }
+                      }
+                      serverMessage = `HTTP ${response.status}: ${serverMessage}`;
+                    }
+                    throw new Error(serverMessage);
                   }
-                  setPaymentMessage('Payment screenshot submit ho gaya hai. Admin verification ka intezar karein.');
+                  if (!data?.success) {
+                    throw new Error(data?.error || 'The payment service could not save your receipt.');
+                  }
+
+                  setPaymentMessage('Success: Your receipt has been submitted. It is now awaiting admin verification.');
+                  setSelectedPaymentFile(null);
+                  setPaymentPreviewUrl(null);
                   await loadDashboard(true);
                 } catch (error: any) {
-                  console.error('Payment proof submission error:', error);
-                  setPaymentMessage(error?.message || 'Payment proof submit nahi ho saka. Dobara koshish karein.');
+                  console.error('Payment proof submission error:', {
+                    message: error?.message,
+                    uploadedPath,
+                    error,
+                  });
+                  const message = error?.message || 'An unexpected error occurred.';
+                  setPaymentMessage(`Error: ${message}`);
                 } finally {
                   setPaymentBusy(false);
                 }
               }}>
-                <div><h4 className="font-extrabold text-slate-900">Upload Payment Receipt</h4><p className="mt-1 text-sm text-slate-500">Upload transaction screenshot</p><p className="mt-1 text-xs text-slate-400">JPG, PNG or WEBP · Maximum 10 MB</p></div>
-                <input name="paymentProof" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" required className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
-                {paymentMessage && <p className="rounded-xl bg-white p-3 text-sm text-[#355E3B]">{paymentMessage}</p>}
-                <button type="submit" disabled={paymentBusy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-extrabold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50">{paymentBusy ? 'Submitting screenshot...' : 'Submit Payment Proof'} <ChevronRight size={17} /></button>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF2E8] text-[#355E3B]"><ShieldCheck size={18} /></span>
+                    <div>
+                      <h4 className="font-extrabold text-slate-900">Upload Transaction Receipt</h4>
+                      <p className="mt-0.5 text-sm text-slate-500">Attach a clear screenshot of your successful payment.</p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs font-medium text-slate-500">Accepted formats: JPG, PNG, WEBP · Maximum file size: 10 MB</p>
+                </div>
+
+                <label className="group flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#B8CBB8] bg-white px-4 py-6 text-center transition duration-200 hover:border-[#355E3B] hover:bg-[#F2F7F1]">
+                  <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#EAF2E8] text-[#355E3B] transition group-hover:scale-105"><Download size={20} /></span>
+                  <span className="text-sm font-bold text-slate-800">{selectedPaymentFile ? 'Choose a different receipt' : 'Click to choose your receipt'}</span>
+                  <span className="mt-1 text-xs text-slate-500">Browse files from your device</span>
+                  <input
+                    name="paymentProof"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    disabled={paymentBusy}
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] || null;
+                      setSelectedPaymentFile(file);
+                      setPaymentMessage('');
+                      setPaymentPreviewUrl(
+                        file && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+                          ? URL.createObjectURL(file)
+                          : null
+                      );
+                    }}
+                  />
+                </label>
+
+                {selectedPaymentFile && (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-[#DDE8DC] bg-white p-3 sm:flex-row sm:items-center">
+                    {paymentPreviewUrl && <img src={paymentPreviewUrl} alt="Selected payment receipt preview" className="h-28 w-full rounded-xl border border-slate-100 object-contain bg-slate-50 sm:w-36" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">Selected File</p>
+                      <p className="mt-1 break-all text-sm font-semibold text-slate-800">{selectedPaymentFile.name}</p>
+                      <p className="mt-1 text-xs text-slate-500">{(selectedPaymentFile.size / (1024 * 1024)).toFixed(2)} MB</p>
+                    </div>
+                    <button type="button" disabled={paymentBusy} onClick={() => {
+                      setSelectedPaymentFile(null);
+                      setPaymentPreviewUrl(null);
+                      setPaymentMessage('');
+                      const input = document.querySelector<HTMLInputElement>('input[name="paymentProof"]');
+                      if (input) input.value = '';
+                    }} className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed">
+                      Remove
+                    </button>
+                  </div>
+                )}
+
+                {paymentMessage && (
+                  <div className={`rounded-xl border p-3 text-sm leading-6 ${
+                    paymentMessage.startsWith('Success:')
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : paymentMessage.startsWith('Error:')
+                        ? 'border-red-200 bg-red-50 text-red-700'
+                        : 'border-[#DDE8DC] bg-white text-[#355E3B]'
+                  }`} role="status" aria-live="polite">
+                    {paymentBusy && <span className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent align-[-2px]" />}
+                    {paymentMessage}
+                  </div>
+                )}
+
+                <button type="submit" disabled={paymentBusy || !selectedPaymentFile} className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#274A2E] hover:shadow-md focus:outline-none focus:ring-4 focus:ring-[#355E3B]/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-sm">
+                  {paymentBusy ? 'Submitting Receipt…' : 'Submit Receipt for Verification'}
+                  {paymentBusy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" /> : <ChevronRight size={17} />}
+                </button>
+                <p className="text-center text-xs leading-5 text-slate-500">Your receipt is stored securely and shared only with the ARSFAMTECH administration team for manual verification.</p>
               </form>
             )}
             <p className="text-center text-xs text-slate-400">Your payment proof is shared securely with the ARSFAMTECH admin team for manual verification.</p>
