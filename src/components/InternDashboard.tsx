@@ -358,7 +358,7 @@ export default function InternDashboard({
             .order('submitted_at', { ascending: false }),
         ]);
 
-      setProject(projectResult.error ? null : projectResult.data as InternProject | null);
+      // Project data is resolved below through the secure server endpoint as well.
       setPayment(paymentResult.error ? null : paymentResult.data as Payment | null);
       setCertificate(
         certificateResult.error
@@ -412,22 +412,28 @@ export default function InternDashboard({
           ? await resolveStorageUrl('certificates', loadedCertificate.pdf_url)
           : null
       );
-      const loadedProject = projectResult.error ? null : projectResult.data as InternProject | null;
-      const hasCurrentProjectPack = Boolean(loadedProject?.instructions_pdf_path);
+      let loadedProject: InternProject | null = projectResult.error ? null : projectResult.data as InternProject | null;
       let projectGuideUrl: string | null = null;
-      if (hasCurrentProjectPack) {
-        try {
-          const { data: guideData, error: guideError } = await supabase.functions.invoke('generate-project', {
-            body: { action: 'get-url', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
-          });
-          if (guideError) throw guideError;
-          if (guideData?.success && guideData?.signed_url) projectGuideUrl = guideData.signed_url;
-          else if (guideData?.error) console.error('Project guide URL error:', guideData.error);
-        } catch (guideError) {
-          console.error('Server could not prepare project guide URL:', guideError);
-          projectGuideUrl = await resolveStorageUrl('project-instructions', loadedProject?.instructions_pdf_path);
+      // Always ask the service-role endpoint for the assigned project. This also
+      // recovers the project row when browser RLS hides it from the direct query.
+      try {
+        const { data: guideData, error: guideError } = await supabase.functions.invoke('generate-project', {
+          body: { action: 'get-url', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+        });
+        if (guideError) throw guideError;
+        if (guideData?.success) {
+          if (guideData.project) loadedProject = guideData.project as InternProject;
+          if (guideData.signed_url) projectGuideUrl = guideData.signed_url;
+        } else if (guideData?.error && guideData.error !== 'Your project PDF has not been generated yet.') {
+          console.error('Project guide URL error:', guideData.error);
         }
+      } catch (guideError) {
+        console.error('Server could not prepare project guide URL:', guideError);
       }
+      if (!projectGuideUrl && loadedProject?.instructions_pdf_path) {
+        projectGuideUrl = await resolveStorageUrl('project-instructions', loadedProject.instructions_pdf_path);
+      }
+      setProject(loadedProject);
       setProjectInstructionsUrl(projectGuideUrl);
       if (loadedProject) {
         const { data: submissionFiles, error: submissionListError } = await supabase.storage
