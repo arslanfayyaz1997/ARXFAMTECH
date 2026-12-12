@@ -414,11 +414,21 @@ export default function InternDashboard({
       );
       const loadedProject = projectResult.error ? null : projectResult.data as InternProject | null;
       const hasCurrentProjectPack = Boolean(loadedProject?.instructions_pdf_path);
-      setProjectInstructionsUrl(
-        hasCurrentProjectPack && loadedProject?.instructions_pdf_path
-          ? await resolveStorageUrl('project-instructions', loadedProject.instructions_pdf_path)
-          : null
-      );
+      let projectGuideUrl: string | null = null;
+      if (hasCurrentProjectPack) {
+        try {
+          const { data: guideData, error: guideError } = await supabase.functions.invoke('generate-project', {
+            body: { action: 'get-url', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+          });
+          if (guideError) throw guideError;
+          if (guideData?.success && guideData?.signed_url) projectGuideUrl = guideData.signed_url;
+          else if (guideData?.error) console.error('Project guide URL error:', guideData.error);
+        } catch (guideError) {
+          console.error('Server could not prepare project guide URL:', guideError);
+          projectGuideUrl = await resolveStorageUrl('project-instructions', loadedProject?.instructions_pdf_path);
+        }
+      }
+      setProjectInstructionsUrl(projectGuideUrl);
       if (loadedProject) {
         const { data: submissionFiles, error: submissionListError } = await supabase.storage
           .from('project-submissions')
@@ -1234,7 +1244,7 @@ export default function InternDashboard({
         <div className="mt-5 text-center"><button type="button" onClick={() => selectTab('mcq')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E]">Go to MCQ Assessment <ChevronRight size={17} /></button></div>
       </div>
     );
-    if (!hasCurrentProjectPack) return (
+    if (!hasCurrentProjectPack && !project) return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FolderKanban size={27} /></div>
         <p className="mt-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Week 2 · Final Project</p>
@@ -1348,7 +1358,7 @@ export default function InternDashboard({
 
             <div className="mt-6 rounded-xl border border-slate-200 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h4 className="font-bold text-slate-900">Submit your final project</h4><p className="mt-1 text-sm leading-6 text-slate-500">Upload your completed work as a PDF for the ARSFAMTECH team to review.</p></div>
+                <div><h4 className="font-bold text-slate-900">Submit your final project</h4><p className="mt-1 text-sm leading-6 text-slate-500">Upload your final project report in PDF format and share your source-code or project link, if available.</p></div>
                 <span className="rounded-full bg-[#EDF4EC] px-3 py-1.5 text-xs font-bold text-[#355E3B]">{Math.min(projectSubmissionCount, 3)} / 3 attempts used</span>
               </div>
               <form className="mt-4 space-y-3" onSubmit={async (event) => {
@@ -1356,6 +1366,7 @@ export default function InternDashboard({
                 const form = event.currentTarget;
                 const fileInput = form.elements.namedItem('projectPdf') as HTMLInputElement;
                 const notesInput = form.elements.namedItem('projectNotes') as HTMLTextAreaElement;
+                const sourceLinkInput = form.elements.namedItem('sourceCodeLink') as HTMLInputElement;
                 const file = fileInput.files?.[0];
                 if (!file || file.type !== 'application/pdf') { setSubmissionMessage('Please select a PDF file.'); return; }
                 if (file.size > 15 * 1024 * 1024) { setSubmissionMessage('PDF must be 15 MB or smaller.'); return; }
@@ -1376,7 +1387,10 @@ export default function InternDashboard({
                   if (uploadError) throw uploadError;
                   const { error: updateError } = await supabase.from('intern_projects').update({
                     submission_pdf_path: path,
-                    submission_notes: notesInput.value.trim() || null,
+                    submission_notes: [
+                      notesInput.value.trim(),
+                      sourceLinkInput.value.trim() ? `Source code: ${sourceLinkInput.value.trim()}` : '',
+                    ].filter(Boolean).join('\n\n') || null,
                     status: 'submitted',
                     submitted_at: new Date().toISOString(),
                   }).eq('id', project.id).eq('application_id', intern.application_id);
@@ -1391,8 +1405,20 @@ export default function InternDashboard({
                   setSubmissionMessage(error?.message || 'Could not submit your project. Please try again.');
                 } finally { setSubmissionBusy(false); }
               }}>
-                <input name="projectPdf" type="file" accept="application/pdf,.pdf" required className="block w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
-                <textarea name="projectNotes" rows={3} placeholder="Add a short note about your project (optional)" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
+                <div>
+                  <label htmlFor="projectPdf" className="mb-2 block text-sm font-semibold text-slate-700">1. Final Project Documentation (PDF) *</label>
+                  <input id="projectPdf" name="projectPdf" type="file" accept="application/pdf,.pdf" required className="block w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EDF4EC] file:px-3 file:py-2 file:font-semibold file:text-[#355E3B]" />
+                  <p className="mt-1 text-xs text-slate-500">Upload your project report as a PDF (maximum 15 MB).</p>
+                </div>
+                <div>
+                  <label htmlFor="sourceCodeLink" className="mb-2 block text-sm font-semibold text-slate-700">2. Source Code / Project Link (optional)</label>
+                  <input id="sourceCodeLink" name="sourceCodeLink" type="url" placeholder="https://github.com/username/project or Google Drive link" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
+                  <p className="mt-1 text-xs text-slate-500">Add your GitHub repository or Google Drive link if your project includes source files or design assets.</p>
+                </div>
+                <div>
+                  <label htmlFor="projectNotes" className="mb-2 block text-sm font-semibold text-slate-700">3. Project Notes (optional)</label>
+                  <textarea id="projectNotes" name="projectNotes" rows={3} placeholder="Briefly describe what you completed or add any details for the reviewer." className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#64816A]" />
+                </div>
                 {submissionMessage && <p className="rounded-lg bg-[#F2F6F1] p-3 text-sm text-[#355E3B]">{submissionMessage}</p>}
                 <button type="submit" disabled={submissionBusy || projectSubmissionCount >= 3 || ['approved', 'completed'].includes((project.status || '').toLowerCase())} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E] disabled:opacity-50">
                   {submissionBusy ? 'Submitting...' : projectSubmissionCount >= 3 ? 'All 3 attempts used' : `Submit project · Attempt ${projectSubmissionCount + 1} of 3`}
