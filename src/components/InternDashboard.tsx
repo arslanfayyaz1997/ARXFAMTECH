@@ -524,17 +524,26 @@ export default function InternDashboard({
   }, [startDate, endDate]);
 
   const milestones = useMemo(() => {
-    const mcqDone = Boolean(mcqResult?.passed) || attempts.some((item) =>
-      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
-    );
-    const projectApproved = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
+    const mcqDone = attempts.length > 0;
+    const projectApproved = project?.status?.toLowerCase() === 'approved';
     const paymentSubmitted = Boolean(payment?.submitted_at);
     const paymentApproved = payment?.status?.toLowerCase() === 'approved';
-    const certificateClaimPage = activeTab === 'certificate' && paymentApproved;
-    const progress = certificateClaimPage ? 100 : paymentApproved ? 75 : projectApproved ? 50 : 25;
+    const internshipEnded = journey.ended;
 
-    return { mcqDone, projectApproved, paymentSubmitted, paymentApproved, progress };
-  }, [attempts, mcqResult, project, payment, activeTab]);
+    const progress =
+      (mcqDone ? 25 : 0) +
+      (projectApproved ? 25 : 0) +
+      (paymentSubmitted ? 25 : 0) +
+      (paymentApproved && internshipEnded ? 25 : 0);
+
+    return {
+      mcqDone,
+      projectApproved,
+      paymentSubmitted,
+      paymentApproved,
+      progress,
+    };
+  }, [attempts, project, payment, journey.ended]);
 
   const navigation = [
     { id: 'overview' as Tab, label: 'Overview', icon: Home },
@@ -545,15 +554,14 @@ export default function InternDashboard({
     { id: 'certificate' as Tab, label: 'Certificate', icon: Award },
   ];
 
-  // Keep every completed stage accessible. Only stages that have not yet
-  // been unlocked by the previous milestone remain locked.
+  // Interns can access the overview and exactly one active workflow stage.
+  // Stage changes are based on saved admin approvals, not on navigation clicks.
   const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
     Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
   );
-  const offerIssuedForAccess = Boolean(application?.offer_letter_issued_at);
   const projectApprovedForAccess = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
   const paymentApprovedForAccess = (payment?.status || '').toLowerCase() === 'approved';
-  const currentStageTab: Tab = !offerIssuedForAccess
+  const currentStageTab: Tab = !application?.offer_letter_issued_at
     ? 'internship'
     : !assessmentPassed
       ? 'mcq'
@@ -562,14 +570,8 @@ export default function InternDashboard({
         : !paymentApprovedForAccess
           ? 'payment'
           : 'certificate';
-  const canOpenTab = (tab: Tab) => {
-    if (tab === 'overview' || tab === 'internship') return true;
-    if (tab === 'mcq') return offerIssuedForAccess;
-    if (tab === 'project') return offerIssuedForAccess && assessmentPassed;
-    if (tab === 'payment') return offerIssuedForAccess && assessmentPassed && projectApprovedForAccess;
-    if (tab === 'certificate') return offerIssuedForAccess && assessmentPassed && projectApprovedForAccess && paymentApprovedForAccess;
-    return false;
-  };
+  const tabOrder: Tab[] = ['overview', 'internship', 'mcq', 'project', 'payment', 'certificate'];
+  const canOpenTab = (tab: Tab) => tabOrder.indexOf(tab) !== -1 && tabOrder.indexOf(tab) <= tabOrder.indexOf(currentStageTab);
 
   const selectTab = (tab: Tab) => {
     if (!canOpenTab(tab)) {
@@ -1618,21 +1620,25 @@ export default function InternDashboard({
                   const path = `${intern.application_id}/${Date.now()}-${safeName}`;
                   const { error: uploadError } = await supabase.storage.from('payment-proofs').upload(path, file, { contentType: file.type, upsert: false });
                   if (uploadError) throw uploadError;
-                  const { error: insertError } = await supabase.from('payments').insert({
-                    application_id: intern.application_id,
-                    amount: 300,
-                    currency: 'PKR',
-                    transaction_reference: null,
-                    proof_file_path: path,
-                    status: 'submitted',
-                    submitted_at: new Date().toISOString(),
+                  const { data, error: submitError } = await supabase.functions.invoke('generate-project', {
+                    body: {
+                      action: 'submit-payment',
+                      application_id: intern.application_id,
+                      email: intern.email,
+                      intern_id: intern.intern_id,
+                      storage_path: path,
+                      file_name: file.name,
+                    },
                   });
-                  if (insertError) throw insertError;
-                  setPaymentMessage('Payment screenshot submitted. Awaiting Admin Verification.');
+                  if (submitError || !data?.success) {
+                    await supabase.storage.from('payment-proofs').remove([path]);
+                    throw new Error(data?.error || submitError?.message || 'Payment submit nahi ho saka. Dobara koshish karein.');
+                  }
+                  setPaymentMessage('Payment screenshot submit ho gaya hai. Admin verification ka intezar karein.');
                   await loadDashboard(true);
                 } catch (error: any) {
                   console.error('Payment proof submission error:', error);
-                  setPaymentMessage(error?.message || 'Could not submit payment proof. Please try again.');
+                  setPaymentMessage(error?.message || 'Payment proof submit nahi ho saka. Dobara koshish karein.');
                 } finally {
                   setPaymentBusy(false);
                 }
