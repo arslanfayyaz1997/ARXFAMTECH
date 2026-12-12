@@ -1,5 +1,4 @@
-
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import {
   Award,
@@ -299,12 +298,82 @@ export default function InternDashboard({
   const [paymentMessage, setPaymentMessage] = useState('');
   const [selectedPaymentFile, setSelectedPaymentFile] = useState<File | null>(null);
   const [paymentPreviewUrl, setPaymentPreviewUrl] = useState<string | null>(null);
+  const [experienceMessage, setExperienceMessage] = useState('');
+  const [experienceConsent, setExperienceConsent] = useState(false);
+  const [experienceRecord, setExperienceRecord] = useState<any>(null);
+  const [experienceBusy, setExperienceBusy] = useState(false);
+  const [experienceNotice, setExperienceNotice] = useState('');
+  const [experienceError, setExperienceError] = useState('');
+  const [showGraduationCelebration, setShowGraduationCelebration] = useState(false);
 
   useEffect(() => {
     return () => {
       if (paymentPreviewUrl) URL.revokeObjectURL(paymentPreviewUrl);
     };
   }, [paymentPreviewUrl]);
+
+  useEffect(() => {
+    if (activeTab !== 'certificate' || loading || (payment?.status || '').toLowerCase() !== 'approved') return;
+    const key = `arsfamtech:graduation-celebrated:${intern.application_id}`;
+    try {
+      if (!window.sessionStorage.getItem(key)) {
+        setShowGraduationCelebration(true);
+        window.sessionStorage.setItem(key, 'yes');
+        window.setTimeout(() => setShowGraduationCelebration(false), 6500);
+      }
+    } catch { /* celebration still works if session storage is unavailable */ }
+  }, [activeTab, loading, payment?.status, intern.application_id]);
+
+  useEffect(() => {
+    if (activeTab !== 'certificate') return;
+    let cancelled = false;
+    const loadExperience = async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke('intern-experiences', {
+          body: { action: 'get_own', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+        });
+        if (error) throw error;
+        if (!cancelled && data?.success && data?.experience) {
+          setExperienceRecord(data.experience);
+          setExperienceMessage(data.experience.message || '');
+          setExperienceConsent(Boolean(data.experience.consent_public));
+        }
+      } catch (e) { console.error('Experience could not be loaded:', e); }
+    };
+    void loadExperience();
+    return () => { cancelled = true; };
+  }, [activeTab, intern.application_id, intern.email, intern.intern_id]);
+
+  const submitExperience = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (experienceMessage.trim().length < 10) { setExperienceError('Please write at least 10 characters.'); return; }
+    setExperienceBusy(true); setExperienceError(''); setExperienceNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('intern-experiences', {
+        body: { action: 'submit', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, message: experienceMessage.trim(), consent_public: experienceConsent },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Your experience could not be saved.');
+      setExperienceRecord(data.experience);
+      setExperienceNotice('Your message has been submitted to the ARSFAMTECH team for review.');
+    } catch (e: any) { setExperienceError(e?.message || 'Your message could not be submitted.'); }
+    finally { setExperienceBusy(false); }
+  };
+
+  const deleteExperience = async () => {
+    if (!window.confirm('Delete your experience message permanently?')) return;
+    setExperienceBusy(true); setExperienceError(''); setExperienceNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('intern-experiences', {
+        body: { action: 'delete_own', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Your message could not be deleted.');
+      setExperienceRecord(null); setExperienceMessage(''); setExperienceConsent(false);
+      setExperienceNotice('Your message has been deleted.');
+    } catch (e: any) { setExperienceError(e?.message || 'Your message could not be deleted.'); }
+    finally { setExperienceBusy(false); }
+  };
 
   const [logoutLoading, setLogoutLoading] = useState(false);
   const mcqResultStateIsPassed = () => Boolean(mcqResult?.passed);
@@ -1776,6 +1845,7 @@ export default function InternDashboard({
         title={paymentApproved ? 'Claim Your Certificate' : 'Certificate'}
         description={paymentApproved ? 'Your payment is approved. Your internship journey progress is now complete.' : 'Your official ARSFAMTECH internship completion certificate.'}
       />
+      {paymentApproved && <button type="button" onClick={() => { setShowGraduationCelebration(true); window.setTimeout(() => setShowGraduationCelebration(false), 6500); }} className="inline-flex items-center gap-2 border border-[#355E3B] bg-white px-4 py-2 text-sm font-bold text-[#355E3B] transition hover:bg-[#F0F5EF]"><Sparkles size={16} /> Celebrate Again</button>}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="bg-gradient-to-r from-[#274A2E] to-[#527B57] p-6 text-white sm:p-8">
@@ -1807,6 +1877,17 @@ export default function InternDashboard({
               <button onClick={() => openDocument(certificatePreviewUrl)} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E]">
                 <Download size={18} /> View / Download certificate
               </button>
+              <div className="mt-8 border-t border-slate-200 pt-7">
+                <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Your voice matters</p><h4 className="mt-1 text-xl font-extrabold text-slate-900">Share Your Journey with ARSFAMTECH</h4><p className="mt-2 text-sm leading-6 text-slate-500">Tell us about your internship experience, what you learned, and what could be improved.</p></div>
+                <form onSubmit={submitExperience} className="space-y-4">
+                  <label className="block text-sm font-semibold text-slate-700">Your experience<textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="Write about your learning experience..." className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10" required /></label>
+                  <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#355E3B]" /><span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and message publicly after approval. If unchecked, my message will only be visible to the administration team.</span></label>
+                  {experienceRecord?.status && <p className="text-xs text-slate-500">Current review status: <strong>{statusLabel(experienceRecord.status)}</strong></p>}
+                  {experienceNotice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
+                  {experienceError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
+                  <div className="flex flex-wrap gap-3"><button type="submit" disabled={experienceBusy} className="inline-flex min-h-11 items-center justify-center bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-60">{experienceBusy ? 'Please wait...' : experienceRecord ? 'Update My Message' : 'Submit My Message'}</button>{experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-11 items-center justify-center border border-rose-300 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">Delete My Message</button>}</div>
+                </form>
+              </div>
             </>
           ) : (
             <>
@@ -1838,6 +1919,7 @@ export default function InternDashboard({
 
   return (
     <div className="min-h-screen bg-[#F5F7F4] text-slate-800 [&_button]:!rounded-md">
+      {showGraduationCelebration && <div className="fixed inset-0 z-[100] pointer-events-none overflow-hidden bg-[#17351F]/20" aria-hidden="true"><style>{`@keyframes arsBalloonRise{0%{transform:translateY(115vh) rotate(-8deg);opacity:0}12%{opacity:1}100%{transform:translateY(-130vh) rotate(10deg);opacity:.85}}@keyframes arsConfettiFall{0%{transform:translateY(-12vh) rotate(0)}100%{transform:translateY(115vh) rotate(720deg)}}@keyframes arsCelebratePop{0%{transform:scale(.65);opacity:0}65%{transform:scale(1.05);opacity:1}100%{transform:scale(1);opacity:1}}`}</style><div className="absolute inset-0 flex items-center justify-center"><div className="animate-[arsCelebratePop_.8s_ease-out_both] rounded-2xl border border-white/60 bg-white/95 px-7 py-8 text-center shadow-2xl sm:px-12"><div className="text-4xl">🎓</div><p className="mt-3 text-xs font-extrabold uppercase tracking-[.25em] text-[#64816A]">A milestone worth celebrating</p><h2 className="mt-2 text-3xl font-black text-[#24452B] sm:text-5xl">Congratulations, {displayName}!</h2><p className="mt-3 text-sm font-semibold text-slate-600">{intern.intern_id} · {program}</p><p className="mt-2 text-sm text-slate-500">Your ARSFAMTECH journey is a proud achievement.</p></div></div>{Array.from({length:22},(_,i)=><span key={`b${i}`} className="absolute bottom-[-15vh] block rounded-[50%] shadow-lg" style={{left:`${(i*47)%97}%`,width:`${28+(i*13)%30}px`,height:`${38+(i*17)%38}px`,background:['#D94B4B','#E5B84B','#4D9560','#F5F1E8','#B9A5D6','#E99CBA'][i%6],animation:`arsBalloonRise ${5+(i%5)*.7}s ${(i%8)*.19}s ease-in infinite`}}><span className="absolute left-1/2 top-full h-12 border-l border-slate-500/50" /></span>)}{Array.from({length:70},(_,i)=><i key={`c${i}`} className="absolute top-[-5vh] h-2 w-1" style={{left:`${(i*31)%100}%`,background:['#D6A83D','#355E3B','#D96A6A','#A7C8A5'][i%4],animation:`arsConfettiFall ${3+(i%5)*.55}s ${(i%11)*.12}s linear infinite`}} />)}</div>}
       <div className="flex min-h-screen">
         {mobileMenu && (
           <button
