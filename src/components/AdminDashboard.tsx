@@ -1,55 +1,36 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 
 type Application = {
-  id: string;
-  full_name: string;
-  email: string;
-  status: string;
-  program: string | null;
-  qualification: string | null;
-  institute: string | null;
-  city: string | null;
-  whatsapp: string | null;
-  applied_at: string | null;
-  intern_id: string | null;
-  portal_deadline_at: string | null;
-  offer_letter_issued_at: string | null;
-  offer_letter_path: string | null;
-  internship_start_date: string | null;
-  internship_end_date: string | null;
-  admin_notes: string | null;
+  id: string; full_name: string; email: string; status: string; program: string | null;
+  intern_id: string | null; offer_letter_issued_at: string | null; offer_letter_path: string | null;
+  gender?: string | null; applied_at?: string | null; [key: string]: unknown;
 };
-
-type RelatedRecord = {
-  application_id: string;
-  status?: string | null;
-  score?: number | null;
-  total_questions?: number | null;
-  submitted_at?: string | null;
-  reviewed_at?: string | null;
-  sent_at?: string | null;
-  email_type?: string | null;
-  proof_file_path?: string | null;
-  pdf_url?: string | null;
-  certificate_id?: string | null;
-  issue_date?: string | null;
-  title?: string | null;
-  admin_feedback?: string | null;
+type Project = {
+  id: string; application_id: string; status: string | null; submitted_at: string | null;
+  reviewed_at: string | null; title: string | null; admin_feedback: string | null;
+  submission_pdf_path: string | null; field?: string | null;
 };
-
-type InternData = {
-  tasks: RelatedRecord[];
-  mcqs: RelatedRecord[];
-  projects: RelatedRecord[];
-  payments: RelatedRecord[];
-  certificates: RelatedRecord[];
-  emails: RelatedRecord[];
+type Payment = {
+  id: string; application_id: string; status: string | null; submitted_at: string | null;
+  reviewed_at: string | null; proof_file_path: string | null; admin_notes: string | null;
+  amount?: number | null; currency?: string | null; transaction_reference?: string | null;
 };
-
+type Certificate = { application_id: string; status: string | null; certificate_id: string | null; issue_date: string | null };
 type Props = { onBack: () => void };
-const PAGE_SIZE = 50;
-const EMPTY_RELATED: InternData = { tasks: [], mcqs: [], projects: [], payments: [], certificates: [], emails: [] };
+type Tab = 'interns' | 'tasks' | 'payments' | 'projects';
+
+const GREEN = '#355E3B';
+const PAGE_SIZE = 100;
+const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const statusClass = (status?: string | null) => {
+  const value = (status || '').toLowerCase();
+  if (['approved', 'issued', 'completed', 'published'].includes(value)) return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  if (['rejected', 'declined', 'failed'].includes(value)) return 'bg-rose-50 text-rose-700 border-rose-200';
+  if (['submitted', 'pending', 'under_review'].includes(value)) return 'bg-amber-50 text-amber-800 border-amber-200';
+  return 'bg-slate-50 text-slate-600 border-slate-200';
+};
+const humanStatus = (value?: string | null) => (value || 'Not submitted').replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
 
 export default function AdminDashboard({ onBack }: Props) {
   const [email, setEmail] = useState('');
@@ -57,261 +38,232 @@ export default function AdminDashboard({ onBack }: Props) {
   const [loggedIn, setLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
-  const [applications, setApplications] = useState<Application[]>([]);
-  const [related, setRelated] = useState<Record<string, InternData>>({});
   const [loading, setLoading] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [page, setPage] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [counts, setCounts] = useState({ pending: 0, approved: 0, rejected: 0, offerPending: 0 });
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [tab, setTab] = useState<Tab>('interns');
+  const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-
-  const loadApplications = useCallback(async () => {
-    setLoading(true);
-    setError('');
-
-    try {
-      const countQuery = async (status?: string) => {
-        let query = supabase.from('applications').select('id', { count: 'exact', head: true });
-        if (status) query = query.eq('status', status);
-        const result = await query;
-        if (result.error) throw result.error;
-        return result.count || 0;
-      };
-
-      const [allCount, pendingCount, approvedCount, rejectedCount] = await Promise.all([
-        countQuery(), countQuery('pending'), countQuery('approved'), countQuery('rejected'),
-      ]);
-      setTotal(allCount);
-      setCounts({ pending: pendingCount, approved: approvedCount, rejected: rejectedCount, offerPending: 0 });
-
-      let query = supabase.from('applications').select(`
-        id, full_name, email, status, program, qualification, institute, city, whatsapp,
-        applied_at, intern_id, portal_deadline_at, offer_letter_issued_at, offer_letter_path,
-        internship_start_date, internship_end_date, admin_notes
-      `, { count: 'exact' }).order('applied_at', { ascending: false });
-
-      if (filter === 'pending') query = query.eq('status', 'pending');
-      else if (filter === 'approved') query = query.eq('status', 'approved');
-      else if (filter === 'rejected') query = query.eq('status', 'rejected');
-      else if (filter === 'offer_pending') query = query.eq('status', 'approved').is('offer_letter_issued_at', null);
-      else if (filter === 'active') query = query.not('internship_start_date', 'is', null).lte('internship_start_date', new Date().toISOString().slice(0, 10)).gte('internship_end_date', new Date().toISOString().slice(0, 10));
-      else if (filter === 'completed') query = query.not('internship_end_date', 'is', null).lt('internship_end_date', new Date().toISOString().slice(0, 10));
-
-      if (search.trim()) {
-        const term = search.trim().replace(/[(),]/g, ' ');
-        query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,intern_id.ilike.%${term}%,program.ilike.%${term}%`);
-      }
-
-      const { data, error: fetchError, count: filteredCount } = await query.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
-      if (fetchError) throw fetchError;
-      const rows = (data || []) as Application[];
-      setApplications(rows);
-      setTotalFiltered(filteredCount || 0);
-
-      const ids = rows.map((item) => item.id);
-      if (!ids.length) {
-        setRelated({});
-        setLoading(false);
-        return;
-      }
-
-      const [taskRes, mcqRes, projectRes, paymentRes, certificateRes, emailRes] = await Promise.all([
-        supabase.from('task_submissions').select('application_id,status,submitted_at,reviewed_at,admin_feedback').in('application_id', ids),
-        supabase.from('mcq_attempts').select('application_id,score,total_questions,submitted_at').in('application_id', ids),
-        supabase.from('intern_projects').select('application_id,status,submitted_at,reviewed_at,title,admin_feedback').in('application_id', ids),
-        supabase.from('payments').select('application_id,status,submitted_at,reviewed_at,proof_file_path').in('application_id', ids).order('submitted_at', { ascending: false }),
-        supabase.from('certificates').select('application_id,status,certificate_id,issue_date,pdf_url').in('application_id', ids),
-        supabase.from('email_logs').select('recipient,email_type,status,sent_at').in('recipient', rows.map((item) => item.email)),
-      ]);
-      const relatedErrors = [taskRes.error, mcqRes.error, projectRes.error, paymentRes.error, certificateRes.error, emailRes.error].filter(Boolean);
-      if (relatedErrors.length) throw relatedErrors[0]!;
-
-      const next: Record<string, InternData> = {};
-      ids.forEach((id) => { next[id] = { ...EMPTY_RELATED, tasks: [], mcqs: [], projects: [], payments: [], certificates: [], emails: [] }; });
-      (taskRes.data || []).forEach((r: any) => next[r.application_id]?.tasks.push(r));
-      (mcqRes.data || []).forEach((r: any) => next[r.application_id]?.mcqs.push(r));
-      (projectRes.data || []).forEach((r: any) => next[r.application_id]?.projects.push(r));
-      (paymentRes.data || []).forEach((r: any) => next[r.application_id]?.payments.push(r));
-      (certificateRes.data || []).forEach((r: any) => next[r.application_id]?.certificates.push(r));
-      (emailRes.data || []).forEach((r: any) => {
-        const owner = rows.find((app) => app.email.toLowerCase() === String(r.recipient || '').toLowerCase());
-        if (owner) next[owner.id]?.emails.push(r);
-      });
-      setRelated(next);
-      setCounts((current) => ({ ...current, offerPending: rows.filter((a) => a.status === 'approved' && !a.offer_letter_issued_at).length }));
-    } catch (err: any) {
-      setError(err?.message || 'Could not load dashboard data.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, page, search]);
-
-  const [totalFiltered, setTotalFiltered] = useState(0);
+  const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
 
   const verifyAdmin = useCallback(async (userId: string) => {
-    const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
-    if (profileError || profile?.role !== 'admin') {
-      await supabase.auth.signOut();
-      setLoggedIn(false);
-      setError('Access denied. Admin account required.');
-      return false;
+    const { data, error: profileError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+    if (profileError || data?.role !== 'admin') {
+      await supabase.auth.signOut(); setLoggedIn(false); setError('Access denied. Admin account required.'); return false;
     }
-    setLoggedIn(true);
-    setError('');
-    return true;
+    setLoggedIn(true); setError(''); return true;
   }, []);
 
   useEffect(() => {
     let active = true;
-    const restoreSession = async () => {
+    const restore = async () => {
       const { data } = await supabase.auth.getSession();
       if (active && data.session?.user) await verifyAdmin(data.session.user.id);
       if (active) setCheckingSession(false);
     };
-    restoreSession();
+    void restore();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (active && !session) setLoggedIn(false);
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, [verifyAdmin]);
 
-  useEffect(() => { if (loggedIn) loadApplications(); }, [loggedIn, loadApplications]);
+  const loadData = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      // select('*') keeps this dashboard compatible with the current applications schema,
+      // including optional applicant fields such as gender without assuming they exist.
+      const [appRes, projectRes, paymentRes, certRes] = await Promise.all([
+        supabase.from('applications').select('*').order('applied_at', { ascending: false }).limit(PAGE_SIZE),
+        supabase.from('intern_projects').select('id,application_id,status,submitted_at,reviewed_at,title,admin_feedback,submission_pdf_path,field').order('submitted_at', { ascending: false }).limit(500),
+        supabase.from('payments').select('id,application_id,status,submitted_at,reviewed_at,proof_file_path,admin_notes,amount,currency,transaction_reference').order('submitted_at', { ascending: false }).limit(500),
+        supabase.from('certificates').select('application_id,status,certificate_id,issue_date').limit(500),
+      ]);
+      const firstError = appRes.error || projectRes.error || paymentRes.error || certRes.error;
+      if (firstError) throw firstError;
+      setApplications((appRes.data || []) as Application[]);
+      setProjects((projectRes.data || []) as Project[]);
+      setPayments((paymentRes.data || []) as Payment[]);
+      setCertificates((certRes.data || []) as Certificate[]);
+    } catch (e: any) {
+      setError(e?.message || 'Dashboard records load nahi ho sake.');
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { if (loggedIn) void loadData(); }, [loggedIn, loadData]);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setLoginLoading(true); setError(''); setMessage('');
     const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (loginError || !data.user) { setError(loginError?.message || 'Login failed.'); setLoginLoading(false); return; }
-    const isAdmin = await verifyAdmin(data.user.id);
-    if (isAdmin) { setMessage('Admin login successful.'); setPassword(''); }
+    const ok = await verifyAdmin(data.user.id);
+    if (ok) { setPassword(''); setMessage('Admin login successful.'); }
     setLoginLoading(false);
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut(); setLoggedIn(false); setApplications([]); setRelated({}); setMessage(''); setError('');
+  const logout = async () => {
+    await supabase.auth.signOut(); setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
+  };
+
+  const signedFile = async (bucket: string, path: string, download = false) => {
+    if (/^https?:\/\//i.test(path)) return path;
+    const { data, error: urlError } = await supabase.storage.from(bucket).createSignedUrl(path, 3600, download ? { download: true } : undefined);
+    if (urlError) throw urlError;
+    if (!data?.signedUrl) throw new Error('File URL create nahi ho saka.');
+    return data.signedUrl;
+  };
+
+  const openFile = async (bucket: string, path: string | null, title: string, download = false) => {
+    if (!path) { setError('Is record ke saath uploaded file nahi mili.'); return; }
+    try {
+      const url = await signedFile(bucket, path, download);
+      if (download) { const link = document.createElement('a'); link.href = url; link.download = ''; link.target = '_blank'; document.body.appendChild(link); link.click(); link.remove(); }
+      else setPreview({ title, url });
+    } catch (e: any) { setError(e?.message || 'File open nahi ho saki.'); }
   };
 
   const updateApplicationStatus = async (applicationId: string, status: 'approved' | 'rejected') => {
-    if (!window.confirm(`Are you sure you want to ${status} this application?`)) return;
+    if (!window.confirm(`Is application ko ${status} karna hai?`)) return;
     setBusyId(applicationId); setError(''); setMessage('');
     const { error: updateError } = await supabase.from('applications').update({ status }).eq('id', applicationId);
     if (updateError) setError(updateError.message);
-    else { setMessage(`Application ${status} successfully.`); await loadApplications(); }
+    else { setMessage(`Application ${status} ho gayi.`); await loadData(); }
     setBusyId(null);
   };
 
   const issueOffer = async (applicationId: string) => {
-    if (!window.confirm('Issue the official internship offer for this intern?')) return;
+    if (!window.confirm('Is intern ka official offer letter issue karna hai?')) return;
     setBusyId(applicationId); setError(''); setMessage('');
     try {
-      const { data: offerData, error: offerError } = await supabase.functions.invoke('issue-offer', {
-        body: { application_id: applicationId },
-      });
-      if (offerError) throw offerError;
-      if (offerData?.error) throw new Error(offerData.error);
-      setMessage(`Offer issued successfully. Intern ID: ${offerData?.intern?.intern_id || offerData?.intern_id || 'Already assigned'}. The Final Project Pack becomes available automatically after the intern passes the MCQ assessment with at least 80%.`);
-      await loadApplications();
-    } catch (err: any) {
-      setError(err?.message || 'Could not issue the offer.');
-    } finally {
-      setBusyId(null);
-    }
+      const { data, error: invokeError } = await supabase.functions.invoke('issue-offer', { body: { application_id: applicationId } });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setMessage(`Offer letter issue ho gaya. Intern ID: ${data?.intern?.intern_id || data?.intern_id || 'Assigned'}.`);
+      await loadData();
+    } catch (e: any) { setError(e?.message || 'Offer letter issue nahi ho saka.'); }
+    finally { setBusyId(null); }
   };
 
-  const formatDate = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-  const getDay = (start: string | null) => {
-    if (!start) return 'Not started';
-    const from = new Date(`${start}T00:00:00`); const today = new Date(); today.setHours(0, 0, 0, 0);
-    const day = Math.floor((today.getTime() - from.getTime()) / 86400000) + 1;
-    return day < 1 ? 'Upcoming' : `Day ${Math.min(day, 14)}/14`;
+  const reviewProject = async (project: Project, decision: 'approved' | 'rejected') => {
+    if (!project.submission_pdf_path) { setError('Intern ka submitted PDF record nahi mila.'); return; }
+    const feedback = decision === 'rejected' ? window.prompt('Intern ko correction ke liye feedback likhein:') : 'Your project has been reviewed and approved by the ARSFAMTECH team.';
+    if (decision === 'rejected' && feedback === null) return;
+    if (decision === 'rejected' && !feedback.trim()) { setError('Reject karne se pehle feedback likhna zaroori hai.'); return; }
+    if (!window.confirm(`Is project ko ${decision === 'approved' ? 'approve' : 'reject'} karna hai?`)) return;
+    setBusyId(project.id); setError(''); setMessage('');
+    const { error: updateError } = await supabase.from('intern_projects').update({ status: decision, reviewed_at: new Date().toISOString(), admin_feedback: feedback }).eq('id', project.id);
+    if (updateError) setError(updateError.message);
+    else { setMessage(decision === 'approved' ? 'Project approved. Intern ke portal mein Payment section unlock ho jayega.' : 'Project reject ho gaya. Feedback intern portal mein show hoga.'); await loadData(); }
+    setBusyId(null);
   };
-  const getLatest = (items: RelatedRecord[]) => items[0];
-  const pageCount = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
 
-  if (checkingSession) return <div className="min-h-screen flex items-center justify-center bg-[#F5F8F4]"><p className="font-semibold text-[#355E3B]">Checking admin session...</p></div>;
+  const reviewPayment = async (payment: Payment, decision: 'approved' | 'rejected') => {
+    if (!payment.proof_file_path) { setError('Payment proof file missing hai.'); return; }
+    const notes = decision === 'rejected' ? window.prompt('Payment reject karne ki wajah / correction note likhein:') : 'Payment proof verified and approved by ARSFAMTECH.';
+    if (decision === 'rejected' && notes === null) return;
+    if (decision === 'rejected' && !notes.trim()) { setError('Reject karne ke liye reason likhna zaroori hai.'); return; }
+    if (!window.confirm(`Payment ko ${decision === 'approved' ? 'approve' : 'reject'} karna hai?`)) return;
+    setBusyId(payment.id); setError(''); setMessage('');
+    const { error: updateError } = await supabase.from('payments').update({ status: decision, reviewed_at: new Date().toISOString(), admin_notes: notes }).eq('id', payment.id);
+    if (updateError) setError(updateError.message);
+    else { setMessage(decision === 'approved' ? 'Payment approved. Intern portal payment status update ho gaya.' : 'Payment reject ho gayi. Intern ko correction note show hoga.'); await loadData(); }
+    setBusyId(null);
+  };
 
-  if (!loggedIn) return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F5F8F4] px-5 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-[#E0E9DE] bg-white p-8 shadow-lg">
-        <button onClick={onBack} className="mb-7 text-sm font-semibold text-[#355E3B] hover:underline">← Back to Website</button>
-        <div className="mb-7 text-center"><div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF2E8] text-2xl font-black text-[#355E3B]">A</div><h1 className="text-2xl font-black text-[#24452B]">ARSFAMTECH</h1><p className="mt-2 text-sm text-gray-500">Administration Portal</p></div>
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div><label className="mb-2 block text-sm font-semibold text-gray-700">Admin Gmail</label><input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter admin email" className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#355E3B]" /></div>
-          <div><label className="mb-2 block text-sm font-semibold text-gray-700">Password</label><input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#355E3B]" /></div>
-          {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-          <button type="submit" disabled={loginLoading} className="w-full rounded-lg bg-[#355E3B] px-5 py-3 font-bold text-white hover:bg-[#24452B] disabled:opacity-60">{loginLoading ? 'Signing in...' : 'Admin Login'}</button>
-        </form>
-        <p className="mt-6 text-center text-xs text-gray-400">Secure access for authorized administrators only.</p>
+  const filteredApps = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return applications;
+    return applications.filter((a) => [a.full_name, a.email, a.intern_id, a.program].some((v) => String(v || '').toLowerCase().includes(q)));
+  }, [applications, search]);
+  const appById = useMemo(() => new Map(applications.map((a) => [a.id, a])), [applications]);
+  const latestFor = <T extends { application_id: string; submitted_at?: string | null },>(items: T[], id: string) => items.filter((x) => x.application_id === id).sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime())[0];
+  const filteredProjects = useMemo(() => projects.filter((p) => {
+    const a = appById.get(p.application_id); const q = search.trim().toLowerCase();
+    return (!q || [a?.full_name, a?.email, a?.intern_id, p.title, p.field].some((v) => String(v || '').toLowerCase().includes(q)));
+  }), [projects, appById, search]);
+  const filteredPayments = useMemo(() => payments.filter((p) => {
+    const a = appById.get(p.application_id); const q = search.trim().toLowerCase();
+    return (!q || [a?.full_name, a?.email, a?.intern_id, p.transaction_reference].some((v) => String(v || '').toLowerCase().includes(q)));
+  }), [payments, appById, search]);
+  const pendingTasks = projects.filter((p) => p.submission_pdf_path && !['approved', 'rejected'].includes((p.status || '').toLowerCase())).length;
+  const pendingPayments = payments.filter((p) => p.proof_file_path && !['approved', 'rejected'].includes((p.status || '').toLowerCase())).length;
+
+  if (checkingSession) return <div className="min-h-screen grid place-items-center bg-[#F5F8F4] text-sm font-semibold text-[#355E3B]">Checking admin session...</div>;
+  if (!loggedIn) return <div className="min-h-screen grid place-items-center bg-[#F5F8F4] px-4 py-10">
+    <div className="w-full max-w-md border border-[#DFE8DC] bg-white p-7 shadow-xl sm:p-9">
+      <button onClick={onBack} className="mb-8 text-sm font-semibold text-[#355E3B]">← Back to Website</button>
+      <div className="mb-8 text-center"><div className="mx-auto mb-4 grid h-14 w-14 place-items-center bg-[#EAF2E8] text-2xl font-black text-[#355E3B]">A</div><h1 className="text-2xl font-black tracking-wide text-[#24452B]">ARSFAMTECH</h1><p className="mt-1 text-sm text-slate-500">Administration Portal</p></div>
+      <form onSubmit={handleLogin} className="space-y-4">
+        <label className="block text-sm font-semibold text-slate-700">Admin Gmail<input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter admin email" className="mt-2 w-full border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#355E3B]" /></label>
+        <label className="block text-sm font-semibold text-slate-700">Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" className="mt-2 w-full border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#355E3B]" /></label>
+        {error && <p className="border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        <button disabled={loginLoading} className="w-full bg-[#355E3B] px-4 py-3 text-sm font-bold text-white hover:bg-[#24452B] disabled:opacity-60">{loginLoading ? 'Signing in...' : 'Admin Login'}</button>
+      </form>
+      <p className="mt-6 text-center text-xs text-slate-400">Secure access for authorized administrators only.</p>
+    </div>
+  </div>;
+
+  const nav: { id: Tab; label: string; count?: number }[] = [
+    { id: 'interns', label: 'Intern Records' }, { id: 'tasks', label: 'Task Review', count: pendingTasks },
+    { id: 'payments', label: 'Payment Review', count: pendingPayments }, { id: 'projects', label: 'Projects' },
+  ];
+
+  return <div className="min-h-screen bg-[#F5F8F4] text-slate-800">
+    <header className="sticky top-0 z-30 border-b border-[#DFE8DC] bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+        <div><p className="text-lg font-black tracking-[0.12em] text-[#24452B]">ARSFAMTECH</p><p className="text-[11px] text-slate-500">Administration Workspace</p></div>
+        <div className="flex flex-wrap gap-2"><button onClick={() => void loadData()} disabled={loading} className="border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B] disabled:opacity-50">{loading ? 'Refreshing…' : 'Refresh'}</button><button onClick={onBack} className="border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Website</button><button onClick={() => void logout()} className="bg-[#355E3B] px-3 py-2 text-xs font-bold text-white">Logout</button></div>
       </div>
-    </div>
-  );
+      <div className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto px-4 sm:px-6">{nav.map((item) => <button key={item.id} onClick={() => setTab(item.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${tab === item.id ? 'border-[#355E3B] text-[#355E3B]' : 'border-transparent text-slate-500 hover:text-[#355E3B]'}`}>{item.label}{item.count !== undefined && <span className={`min-w-5 px-1.5 py-0.5 text-[10px] ${item.count ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>{item.count}</span>}</button>)}</div>
+    </header>
 
-  return (
-    <div className="min-h-screen bg-[#F5F8F4] text-gray-800">
-      <header className="border-b border-[#E0E9DE] bg-white"><div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <div><h1 className="text-xl font-black tracking-wide text-[#24452B]">ARSFAMTECH</h1><p className="text-xs text-gray-500">Internship Administration</p></div>
-        <div className="flex flex-wrap gap-2"><button onClick={loadApplications} disabled={loading} className="rounded-lg border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B] disabled:opacity-50">{loading ? 'Refreshing…' : 'Refresh'}</button><button onClick={onBack} className="rounded-lg border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B]">Website</button><button onClick={handleLogout} className="rounded-lg bg-[#355E3B] px-3 py-2 text-xs font-bold text-white">Logout</button></div>
-      </div></header>
+    <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 sm:px-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#64816A]">Control Centre</p><h1 className="mt-1 text-2xl font-black text-[#24452B]">{nav.find((n) => n.id === tab)?.label}</h1><p className="mt-1 text-xs text-slate-500">Applicant aur intern records ka secure review workspace.</p></div><div className="w-full sm:max-w-xs"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email or Intern ID" className="w-full border border-[#D9E3D7] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#355E3B]" /></div></div>
+      {message && <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
+      {error && <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+      {loading && <p className="text-xs text-slate-500">Loading latest records...</p>}
 
-      <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-5 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-xl font-black text-[#24452B]">Admin Overview</h2><p className="text-xs text-gray-500">All applicant and intern records in one compact workspace.</p></div><p className="text-xs text-gray-500">Showing {applications.length} of {totalFiltered.toLocaleString()} filtered records · {total.toLocaleString()} total applications</p></div>
-        {message && <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">{message}</div>}
-        {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-          {[['Total Applications', total], ['New / Pending', counts.pending], ['Approved', counts.approved], ['Rejected', counts.rejected], ['Offer Pending (this page)', counts.offerPending]].map(([label, value]) => <div key={String(label)} className="rounded-lg border border-[#E0E9DE] bg-white px-3 py-3 shadow-sm"><p className="text-[11px] font-medium text-gray-500">{label}</p><p className="mt-1 text-2xl font-black text-[#355E3B]">{Number(value).toLocaleString()}</p></div>)}
-        </div>
-
-        <section className="overflow-hidden rounded-xl border border-[#E0E9DE] bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-gray-100 p-3 lg:flex-row lg:items-center lg:justify-between">
-            <div><h3 className="font-bold text-[#24452B]">Intern & Applicant Management</h3><p className="text-[11px] text-gray-500">Compact view · open a row for the full progress report</p></div>
-            <div className="flex flex-col gap-2 sm:flex-row"><input type="search" value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(0); }} onKeyDown={(e) => { if (e.key === 'Enter') setSearch(searchInput); }} placeholder="Search name, email, field or Intern ID" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs outline-none focus:border-[#355E3B] sm:w-72" /><button onClick={() => { setSearch(searchInput); setPage(0); }} className="rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-bold text-white">Search</button><select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0); }} className="rounded-lg border border-gray-300 px-3 py-2 text-xs"><option value="all">All Records</option><option value="pending">New / Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="offer_pending">Offer Not Issued</option><option value="active">Active Interns</option><option value="completed">Completed Internships</option></select></div>
-          </div>
-
-          {loading && applications.length === 0 ? <div className="p-8 text-center text-sm text-gray-500">Loading records…</div> : applications.length === 0 ? <div className="p-8 text-center text-sm text-gray-500">No records found.</div> : (
-            <div className="divide-y divide-gray-100">
-              {applications.map((app) => {
-                const data = related[app.id] || EMPTY_RELATED;
-                const latestPayment = getLatest(data.payments);
-                const latestProject = getLatest(data.projects);
-                const latestCertificate = getLatest(data.certificates);
-                const offerEmail = data.emails.find((item) => String(item.email_type || '').toLowerCase().includes('offer'));
-                const offerIssued = Boolean(app.offer_letter_issued_at);
-                const expanded = expandedId === app.id;
-                const approvedTasks = data.tasks.filter((item) => item.status === 'approved').length;
-                const latestMcq = getLatest(data.mcqs);
-                return <div key={app.id} className="px-3 py-3 sm:px-4">
-                  <div className="grid grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(190px,1.5fr)_minmax(130px,1fr)_minmax(190px,1.4fr)_minmax(190px,1.5fr)_auto]">
-                    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-bold text-gray-900">{app.full_name}</p>{app.status === 'pending' && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-bold text-blue-800">NEW</span>}</div><p className="truncate text-[11px] text-gray-500">{app.email}</p><p className="text-[10px] font-semibold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
-                    <div className="flex flex-wrap gap-1"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${app.status === 'approved' ? 'bg-green-100 text-green-800' : app.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{app.status.toUpperCase()}</span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${offerIssued ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}`}>Offer: {offerIssued ? 'Issued' : 'Not sent'}</span></div>
-                    <div className="text-[10px] text-gray-600"><p><b>Period:</b> {formatDate(app.internship_start_date)} – {formatDate(app.internship_end_date)}</p><p><b>Progress:</b> {getDay(app.internship_start_date)}</p><p><b>Tasks:</b> {approvedTasks}/{data.tasks.length} approved · <b>MCQ:</b> {latestMcq ? `${latestMcq.score ?? 0}/${latestMcq.total_questions ?? 0}` : 'Pending'}</p></div>
-                    <div className="flex flex-wrap gap-1 text-[10px]"><span className="rounded bg-gray-100 px-2 py-1">Project: {latestProject?.status || 'Waiting'}</span><span className="rounded bg-gray-100 px-2 py-1">Payment: {latestPayment?.status || 'Waiting'}</span><span className="rounded bg-gray-100 px-2 py-1">Certificate: {latestCertificate?.status || 'Not generated'}</span></div>
-                    <div className="flex flex-wrap gap-1 lg:justify-end"><button onClick={() => setExpandedId(expanded ? null : app.id)} className="rounded-md border border-[#355E3B] px-2.5 py-1.5 text-[10px] font-bold text-[#355E3B]">{expanded ? 'Close' : 'Details'}</button>{app.status === 'pending' && <><button disabled={busyId === app.id} onClick={() => updateApplicationStatus(app.id, 'approved')} className="rounded-md bg-green-700 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">Approve</button><button disabled={busyId === app.id} onClick={() => updateApplicationStatus(app.id, 'rejected')} className="rounded-md bg-red-600 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">Reject</button></>}{app.status === 'approved' && !offerIssued && <button disabled={busyId === app.id} onClick={() => issueOffer(app.id)} className="rounded-md bg-[#355E3B] px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Working…' : 'Issue Offer'}</button>}</div>
-                  </div>
-                  {expanded && <div className="mt-3 rounded-lg border border-[#E0E9DE] bg-[#F8FAF7] p-3">
-                    <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4"><p><b>Qualification:</b> {app.qualification || '—'}</p><p><b>Institute:</b> {app.institute || '—'}</p><p><b>City:</b> {app.city || '—'}</p><p><b>WhatsApp:</b> {app.whatsapp || '—'}</p><p><b>Applied:</b> {formatDate(app.applied_at)}</p><p><b>Offer issued:</b> {formatDate(app.offer_letter_issued_at)}</p><p><b>Portal deadline:</b> {formatDate(app.portal_deadline_at)}</p><p><b>Offer email log:</b> {offerEmail?.status || 'No matching offer email log'}</p></div>
-                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      <div className="rounded-md bg-white p-2"><b className="text-[11px]">Tasks & Submissions</b><p className="mt-1 text-[10px] text-gray-600">{data.tasks.length} submitted · {approvedTasks} approved</p>{data.tasks.slice(0, 3).map((item, i) => <p key={i} className="text-[10px]">• {item.status || 'Pending'} {item.submitted_at ? `· ${formatDate(item.submitted_at)}` : ''}</p>)}</div>
-                      <div className="rounded-md bg-white p-2"><b className="text-[11px]">MCQ Attempts</b>{data.mcqs.length ? data.mcqs.map((item, i) => <p key={i} className="text-[10px]">• {item.score ?? 0}/{item.total_questions ?? 0} · {formatDate(item.submitted_at || null)}</p>) : <p className="text-[10px] text-gray-500">No attempts yet</p>}</div>
-                      <div className="rounded-md bg-white p-2"><b className="text-[11px]">Final Project</b><p className="mt-1 text-[10px]">{latestProject?.title || 'Not submitted'}</p><p className="text-[10px] text-gray-600">Status: {latestProject?.status || 'Waiting'}</p><p className="text-[10px] text-gray-600">Feedback: {latestProject?.admin_feedback || '—'}</p></div>
-                      <div className="rounded-md bg-white p-2"><b className="text-[11px]">Payment Verification</b><p className="mt-1 text-[10px]">Status: {latestPayment?.status || 'Not submitted'}</p><p className="text-[10px] text-gray-600">Submitted: {formatDate(latestPayment?.submitted_at || null)}</p>{latestPayment?.proof_file_path && <p className="break-all text-[10px] text-gray-600">Proof: {latestPayment.proof_file_path}</p>}</div>
-                      <div className="rounded-md bg-white p-2"><b className="text-[11px]">Certificate</b><p className="mt-1 text-[10px]">{latestCertificate?.certificate_id || 'Not generated'}</p><p className="text-[10px] text-gray-600">Status: {latestCertificate?.status || 'Waiting'}</p><p className="text-[10px] text-gray-600">Issue date: {formatDate(latestCertificate?.issue_date || null)}</p></div>
-                      <div className="rounded-md bg-white p-2"><b className="text-[11px]">Admin Notes</b><p className="mt-1 whitespace-pre-wrap text-[10px] text-gray-600">{app.admin_notes || 'No notes added.'}</p></div>
-                    </div>
-                  </div>}
-                </div>;
-              })}
+      {tab === 'interns' && <section className="overflow-hidden border border-[#DFE8DC] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4"><div><h2 className="text-sm font-bold text-[#24452B]">Intern Directory</h2><p className="mt-1 text-xs text-slate-500">Naam, contact, offer aur certificate status.</p></div><span className="text-xs text-slate-500">{filteredApps.length} records loaded</span></div>
+        {filteredApps.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Koi record nahi mila.</div> : <div className="divide-y divide-slate-100">{filteredApps.map((app) => {
+          const project = latestFor(projects, app.id); const payment = latestFor(payments, app.id); const certificate = certificates.find((c) => c.application_id === app.id);
+          const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
+          return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
+            <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{person} {app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
+            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(app.offer_letter_issued_at ? 'issued' : 'pending')}`}>{app.offer_letter_issued_at ? 'Issued' : 'Not issued'}</span></div>
+            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Final Project</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(project?.status)}`}>{humanStatus(project?.status)}</span></div>
+            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Certificate</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(certificate?.status)}`}>{certificate?.status ? humanStatus(certificate.status) : 'Not issued'}</span></div>
+            <div className="flex flex-wrap gap-2 md:justify-end">
+              {app.status === 'pending' && <><button disabled={busyId === app.id} onClick={() => void updateApplicationStatus(app.id, 'approved')} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">Approve</button><button disabled={busyId === app.id} onClick={() => void updateApplicationStatus(app.id, 'rejected')} className="border border-rose-300 px-3 py-2 text-[11px] font-bold text-rose-700 disabled:opacity-50">Reject</button></>}
+              {app.status === 'approved' && !app.offer_letter_issued_at && <button disabled={busyId === app.id} onClick={() => void issueOffer(app.id)} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Please wait…' : 'Issue Offer'}</button>}
+              <button onClick={() => setTab('tasks')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Task Review</button><button onClick={() => setTab('payments')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Payment Review</button>
             </div>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-3 py-3 text-[11px] text-gray-500"><span>Page {page + 1} of {pageCount} · {PAGE_SIZE} records per page</span><div className="flex gap-2"><button disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))} className="rounded border px-3 py-1.5 font-semibold disabled:opacity-40">Previous</button><button disabled={page + 1 >= pageCount || loading} onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} className="rounded border px-3 py-1.5 font-semibold disabled:opacity-40">Next</button></div></div>
-        </section>
-        <p className="text-[10px] text-gray-400">Note: “Offer Issued” is based on the applications record. Actual email delivery is only confirmed when the matching offer email appears as sent in Email Logs. Certificate generation and payment approval actions will be connected in the next workflow update.</p>
-      </main>
-    </div>
-  );
+            {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
+          </article>;
+        })}</div>}
+      </section>}
+
+      {tab === 'tasks' && <section className="space-y-3">{filteredProjects.filter((p) => p.submission_pdf_path).length === 0 ? <div className="border border-[#DFE8DC] bg-white p-10 text-center text-sm text-slate-500">Abhi koi project PDF submission nahi hai.</div> : filteredProjects.filter((p) => p.submission_pdf_path).map((project) => {
+        const app = appById.get(project.application_id); const pending = !['approved', 'rejected'].includes((project.status || '').toLowerCase());
+        return <article key={project.id} className="border border-[#DFE8DC] bg-white p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-slate-900">{app?.full_name || 'Unknown intern'}</h3><span className={`border px-2 py-1 text-[10px] font-bold ${statusClass(project.status)}`}>{humanStatus(project.status)}</span></div><p className="mt-1 text-xs text-slate-500">{app?.intern_id || 'No Intern ID'} · {app?.email || '—'} · {app?.program || project.field || '—'}</p><p className="mt-2 text-xs text-slate-500">Submitted: {dateLabel(project.submitted_at)}</p>{project.admin_feedback && <p className="mt-2 border-l-2 border-[#9AB49A] bg-[#F6F9F5] px-3 py-2 text-xs text-slate-600">{project.admin_feedback}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => void openFile('project-submissions', project.submission_pdf_path, `${app?.full_name || 'Intern'} — Project Report`)} className="border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B]">Preview PDF</button><button onClick={() => void openFile('project-submissions', project.submission_pdf_path, 'Project Report', true)} className="border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Download</button></div></div>
+          {pending && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button disabled={busyId === project.id} onClick={() => void reviewProject(project, 'rejected')} className="border border-rose-300 px-4 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Reject</button><button disabled={busyId === project.id} onClick={() => void reviewProject(project, 'approved')} className="bg-[#355E3B] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId === project.id ? 'Please wait…' : 'Approve Project'}</button></div>}
+        </article>;
+      })}</section>}
+
+      {tab === 'payments' && <section className="space-y-3">{filteredPayments.filter((p) => p.proof_file_path).length === 0 ? <div className="border border-[#DFE8DC] bg-white p-10 text-center text-sm text-slate-500">Abhi koi payment proof submit nahi hua.</div> : filteredPayments.filter((p) => p.proof_file_path).map((payment) => {
+        const app = appById.get(payment.application_id); const pending = !['approved', 'rejected'].includes((payment.status || '').toLowerCase());
+        return <article key={payment.id} className="border border-[#DFE8DC] bg-white p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-slate-900">{app?.full_name || 'Unknown intern'}</h3><span className={`border px-2 py-1 text-[10px] font-bold ${statusClass(payment.status)}`}>{humanStatus(payment.status)}</span></div><p className="mt-1 text-xs text-slate-500">{app?.intern_id || 'No Intern ID'} · {app?.email || '—'}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"><span>Amount: {payment.currency || 'PKR'} {payment.amount ?? 300}</span><span>Reference: {payment.transaction_reference || '—'}</span><span>Submitted: {dateLabel(payment.submitted_at)}</span></div>{payment.admin_notes && <p className="mt-2 border-l-2 border-[#9AB49A] bg-[#F6F9F5] px-3 py-2 text-xs text-slate-600">{payment.admin_notes}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => void openFile('payment-proofs', payment.proof_file_path, `${app?.full_name || 'Intern'} — Payment Proof`)} className="border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B]">Preview Proof</button><button onClick={() => void openFile('payment-proofs', payment.proof_file_path, 'Payment Proof', true)} className="border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Download</button></div></div>
+          {pending && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button disabled={busyId === payment.id} onClick={() => void reviewPayment(payment, 'rejected')} className="border border-rose-300 px-4 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Reject</button><button disabled={busyId === payment.id} onClick={() => void reviewPayment(payment, 'approved')} className="bg-[#355E3B] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId === payment.id ? 'Please wait…' : 'Approve Payment'}</button></div>}
+        </article>;
+      })}</section>}
+
+      {tab === 'projects' && <section className="overflow-hidden border border-[#DFE8DC] bg-white"><div className="border-b border-slate-100 px-4 py-4"><h2 className="text-sm font-bold text-[#24452B]">Approved Projects</h2><p className="mt-1 text-xs text-slate-500">Yahan approved submissions list hongi. Public showcase par publish karne ke liye ARSFAMTECH database mein alag showcase/publishing structure abhi verify nahi hua.</p></div>{filteredProjects.filter((p) => p.status === 'approved' && p.submission_pdf_path).length === 0 ? <p className="p-10 text-center text-sm text-slate-500">Abhi koi approved project available nahi.</p> : <div className="divide-y divide-slate-100">{filteredProjects.filter((p) => p.status === 'approved' && p.submission_pdf_path).map((p) => { const app = appById.get(p.application_id); return <div key={p.id} className="flex flex-col justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center"><div><p className="text-sm font-bold text-slate-900">{p.title || app?.full_name || 'Approved Project'}</p><p className="mt-1 text-xs text-slate-500">{app?.full_name} · {app?.intern_id} · {app?.program || p.field}</p></div><button onClick={() => void openFile('project-submissions', p.submission_pdf_path, `${app?.full_name || 'Intern'} — Approved Project`)} className="self-start border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B] sm:self-auto">View Project PDF</button></div>; })}</div>}</section>}
+    </main>
+
+    {preview && <div className="fixed inset-0 z-50 flex flex-col bg-black/70 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label={preview.title}><div className="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-hidden bg-white"><div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3"><p className="truncate text-sm font-bold text-[#24452B]">{preview.title}</p><button onClick={() => setPreview(null)} className="bg-[#355E3B] px-4 py-2 text-xs font-bold text-white">Close</button></div><iframe title={preview.title} src={preview.url} className="min-h-0 flex-1 bg-slate-100" /></div></div>}
+  </div>;
 }
