@@ -524,26 +524,17 @@ export default function InternDashboard({
   }, [startDate, endDate]);
 
   const milestones = useMemo(() => {
-    const mcqDone = attempts.length > 0;
-    const projectApproved = project?.status?.toLowerCase() === 'approved';
+    const mcqDone = Boolean(mcqResult?.passed) || attempts.some((item) =>
+      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+    );
+    const projectApproved = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
     const paymentSubmitted = Boolean(payment?.submitted_at);
     const paymentApproved = payment?.status?.toLowerCase() === 'approved';
-    const internshipEnded = journey.ended;
+    const certificateClaimPage = activeTab === 'certificate' && paymentApproved;
+    const progress = certificateClaimPage ? 100 : paymentApproved ? 75 : projectApproved ? 50 : 25;
 
-    const progress =
-      (mcqDone ? 25 : 0) +
-      (projectApproved ? 25 : 0) +
-      (paymentSubmitted ? 25 : 0) +
-      (paymentApproved && internshipEnded ? 25 : 0);
-
-    return {
-      mcqDone,
-      projectApproved,
-      paymentSubmitted,
-      paymentApproved,
-      progress,
-    };
-  }, [attempts, project, payment, journey.ended]);
+    return { mcqDone, projectApproved, paymentSubmitted, paymentApproved, progress };
+  }, [attempts, mcqResult, project, payment, activeTab]);
 
   const navigation = [
     { id: 'overview' as Tab, label: 'Overview', icon: Home },
@@ -554,14 +545,15 @@ export default function InternDashboard({
     { id: 'certificate' as Tab, label: 'Certificate', icon: Award },
   ];
 
-  // Interns can access the overview and exactly one active workflow stage.
-  // Stage changes are based on saved admin approvals, not on navigation clicks.
+  // Keep every completed stage accessible. Only stages that have not yet
+  // been unlocked by the previous milestone remain locked.
   const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
     Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
   );
+  const offerIssuedForAccess = Boolean(application?.offer_letter_issued_at);
   const projectApprovedForAccess = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
   const paymentApprovedForAccess = (payment?.status || '').toLowerCase() === 'approved';
-  const currentStageTab: Tab = !application?.offer_letter_issued_at
+  const currentStageTab: Tab = !offerIssuedForAccess
     ? 'internship'
     : !assessmentPassed
       ? 'mcq'
@@ -570,7 +562,14 @@ export default function InternDashboard({
         : !paymentApprovedForAccess
           ? 'payment'
           : 'certificate';
-  const canOpenTab = (tab: Tab) => tab === 'overview' || tab === currentStageTab;
+  const canOpenTab = (tab: Tab) => {
+    if (tab === 'overview' || tab === 'internship') return true;
+    if (tab === 'mcq') return offerIssuedForAccess;
+    if (tab === 'project') return offerIssuedForAccess && assessmentPassed;
+    if (tab === 'payment') return offerIssuedForAccess && assessmentPassed && projectApprovedForAccess;
+    if (tab === 'certificate') return offerIssuedForAccess && assessmentPassed && projectApprovedForAccess && paymentApprovedForAccess;
+    return false;
+  };
 
   const selectTab = (tab: Tab) => {
     if (!canOpenTab(tab)) {
