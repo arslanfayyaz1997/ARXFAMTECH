@@ -1,0 +1,108 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+});
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ success: false, error: 'Method not allowed.' }, 405);
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+
+  try {
+    const body = await req.json();
+    const action = String(body.action || '');
+
+    if (['submit', 'get_own', 'delete_own'].includes(action)) {
+      const applicationId = String(body.application_id || '');
+      const email = String(body.email || '').trim().toLowerCase();
+      const internId = String(body.intern_id || '').trim();
+      if (!applicationId || !email || !internId) return json({ success: false, error: 'Intern identity is incomplete.' }, 400);
+
+      const { data: app, error: appError } = await admin.from('applications')
+        .select('id,full_name,email,intern_id,program')
+        .eq('id', applicationId).ilike('email', email).eq('intern_id', internId).maybeSingle();
+      if (appError) throw appError;
+      if (!app) return json({ success: false, error: 'Intern identity could not be verified.' }, 403);
+
+      const { data: payment, error: paymentError } = await admin.from('payments')
+        .select('id,status').eq('application_id', applicationId).eq('status', 'approved')
+        .order('reviewed_at', { ascending: false }).limit(1).maybeSingle();
+      if (paymentError) throw paymentError;
+      if (!payment) return json({ success: false, error: 'You can share your experience after your payment is approved.' }, 403);
+
+      if (action === 'get_own') {
+        const { data, error } = await admin.from('intern_experiences').select('*').eq('application_id', applicationId).maybeSingle();
+        if (error) throw error;
+        return json({ success: true, experience: data || null });
+      }
+      if (action === 'delete_own') {
+        const { error } = await admin.from('intern_experiences').delete().eq('application_id', applicationId);
+        if (error) throw error;
+        return json({ success: true });
+      }
+
+      const message = String(body.message || '').trim();
+      const consent = body.consent_public === true;
+      if (message.length < 10 || message.length > 3000) return json({ success: false, error: 'Message must contain 10 to 3000 characters.' }, 400);
+      const { data, error } = await admin.from('intern_experiences').upsert({
+        application_id: applicationId,
+        full_name: app.full_name,
+        intern_id: app.intern_id,
+        program: app.program,
+        message,
+        consent_public: consent,
+        status: 'pending',
+        submitted_at: new Date().toISOString(),
+        reviewed_at: null,
+      }, { onConflict: 'application_id' }).select('*').single();
+      if (error) throw error;
+      return json({ success: true, experience: data });
+    }
+
+    if (action === 'list_public') {
+      const { data, error } = await admin.from('intern_experiences')
+        .select('id,full_name,intern_id,program,message,submitted_at')
+        .eq('status', 'approved').eq('consent_public', true)
+        .order('reviewed_at', { ascending: false }).limit(100);
+      if (error) throw error;
+      return json({ success: true, experiences: data || [] });
+    }
+
+    // Admin-only actions require a valid Supabase Auth session and profiles.role=admin.
+    const authHeader = req.headers.get('Authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '');
+    if (!token) return json({ success: false, error: 'Admin authentication required.' }, 401);
+    const { data: userData, error: userError } = await admin.auth.getUser(token);
+    if (userError || !userData.user) return json({ success: false, error: 'Invalid admin session.' }, 401);
+    const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle();
+    if (profileError) throw profileError;
+    if (profile?.role !== 'admin') return json({ success: false, error: 'Admin access required.' }, 403);
+
+    if (action === 'list_admin') {
+      const { data, error } = await admin.from('intern_experiences').select('*').order('submitted_at', { ascending: false }).limit(500);
+      if (error) throw error;
+      return json({ success: true, experiences: data || [] });
+    }
+    if (action === 'review') {
+      const id = String(body.id || '');
+      const status = String(body.status || '');
+      if (!id || !['approved', 'rejected'].includes(status)) return json({ success: false, error: 'Invalid review request.' }, 400);
+      const { data, error } = await admin.from('intern_experiences').update({ status, reviewed_at: new Date().toISOString() }).eq('id', id).select('*').single();
+      if (error) throw error;
+      return json({ success: true, experience: data });
+    }
+    return json({ success: false, error: 'Unknown action.' }, 400);
+  } catch (error) {
+    console.error('intern-experiences error:', error);
+    return json({ success: false, error: error instanceof Error ? error.message : 'Unexpected server error.' }, 500);
+  }
+});
