@@ -13,7 +13,6 @@ import {
   CreditCard,
   Copy,
   Download,
-  ExternalLink,
   FileCheck,
   FileText,
   FolderKanban,
@@ -263,7 +262,6 @@ export default function InternDashboard({
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
-  const [showOfferViewer, setShowOfferViewer] = useState(false);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
@@ -1024,31 +1022,41 @@ export default function InternDashboard({
 
         <div className="mt-5">
           {offerPreviewUrl ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-[#F1F7F0] shadow-sm">
-              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
-                <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-xl border border-red-100 bg-white shadow-sm">
-                  <div className="text-center">
-                    <FileText size={29} className="mx-auto text-red-500" />
-                    <span className="mt-1 block text-[9px] font-black tracking-wider text-red-600">PDF</span>
-                  </div>
+            <>
+              <div className="mx-auto w-full max-w-[430px] bg-white">
+                <div className="aspect-[210/297] w-full bg-white">
+                  <object
+                    data={offerPreviewUrl}
+                    type="application/pdf"
+                    aria-label="ARSFAMTECH internship offer letter"
+                    className="block h-full w-full border-0 bg-white"
+                  >
+                    <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                      <FileText size={38} className="text-[#64816A]" />
+                      <p className="mt-3 text-sm font-semibold text-slate-700">Offer letter preview is not supported in this browser.</p>
+                      <p className="mt-1 text-xs text-slate-500">Use the download button below to save your official PDF.</p>
+                    </div>
+                  </object>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#64816A]">Official document</p>
-                  <h4 className="mt-1 break-words text-base font-extrabold text-slate-900">ARSFAMTECH Internship Offer Letter</h4>
-                  <p className="mt-1 text-sm text-slate-500">Issued for {intern.full_name}</p>
-                  <p className="mt-1 text-xs font-medium text-slate-400">PDF document · Securely stored in ARSFAMTECH storage</p>
-                </div>
-                <StatusBadge status="Ready to view" />
               </div>
-              <div className="flex flex-col gap-3 border-t border-slate-200 bg-white/80 p-4 sm:flex-row sm:justify-end sm:px-6">
-                <button type="button" onClick={() => setShowOfferViewer(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#274A2E]">
-                  <FileText size={17} /> View Offer Letter
-                </button>
-                <button type="button" disabled={offerDownloadBusy} onClick={async () => { setOfferDownloadBusy(true); try { await downloadDocument(offerPreviewUrl, `ARSFAMTECH-Offer-Letter-${intern.intern_id}.pdf`); } finally { setOfferDownloadBusy(false); } }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition hover:border-[#9AB69C] hover:bg-[#F7FAF6] disabled:cursor-wait disabled:opacity-60">
-                  <Download size={17} /> {offerDownloadBusy ? 'Preparing download...' : 'Download PDF'}
+              <div className="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  disabled={offerDownloadBusy}
+                  onClick={async () => {
+                    setOfferDownloadBusy(true);
+                    try {
+                      await downloadDocument(offerPreviewUrl, `ARSFAMTECH-Offer-Letter-${intern.intern_id}.pdf`);
+                    } finally {
+                      setOfferDownloadBusy(false);
+                    }
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#274A2E] disabled:cursor-wait disabled:opacity-60"
+                >
+                  <Download size={17} /> {offerDownloadBusy ? 'Preparing download...' : 'Download Offer Letter'}
                 </button>
               </div>
-            </div>
+            </>
           ) : (
             <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
               <FileText className="text-[#64816A]" size={42} />
@@ -1057,38 +1065,6 @@ export default function InternDashboard({
             </div>
           )}
         </div>
-
-        {showOfferViewer && offerPreviewUrl && (
-          <div className="fixed inset-0 z-[100] flex flex-col bg-slate-950/80 p-2 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-label="Offer letter viewer">
-            <div className="mx-auto flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-white shadow-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="rounded-xl bg-red-50 p-2 text-red-600"><FileText size={21} /></div>
-                  <div className="min-w-0"><h4 className="truncate text-sm font-extrabold text-slate-900 sm:text-base">ARSFAMTECH Offer Letter</h4><p className="text-xs text-slate-500">{intern.intern_id} · PDF document</p></div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => openDocument(offerPreviewUrl)} className="hidden min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:inline-flex"><ExternalLink size={15} /> Open in new tab</button>
-                  <button type="button" onClick={() => setShowOfferViewer(false)} aria-label="Close offer letter viewer" className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"><X size={19} /></button>
-                </div>
-              </div>
-              <div className="min-h-0 flex-1 bg-slate-100 p-2 sm:p-4">
-                <div className="h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-inner">
-                  <object data={offerPreviewUrl} type="application/pdf" aria-label="ARSFAMTECH offer letter PDF" className="h-full w-full">
-                    <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                      <FileText size={42} className="text-slate-400" />
-                      <p className="mt-3 font-bold text-slate-800">PDF preview is not supported in this browser.</p>
-                      <button type="button" onClick={() => openDocument(offerPreviewUrl)} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#355E3B] px-4 py-2.5 text-sm font-bold text-white"><ExternalLink size={16} /> Open PDF</button>
-                    </div>
-                  </object>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
-                <p className="text-xs text-slate-500">Official document · ARSFAMTECH</p>
-                <button type="button" onClick={async () => { setOfferDownloadBusy(true); try { await downloadDocument(offerPreviewUrl, `ARSFAMTECH-Offer-Letter-${intern.intern_id}.pdf`); } finally { setOfferDownloadBusy(false); } }} disabled={offerDownloadBusy} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#274A2E] disabled:opacity-60"><Download size={15} /> {offerDownloadBusy ? 'Preparing...' : 'Download PDF'}</button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {application?.admin_notes && (
