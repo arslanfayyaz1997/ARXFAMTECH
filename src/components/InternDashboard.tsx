@@ -245,17 +245,10 @@ export default function InternDashboard({
 }: InternDashboardProps) {
   const tabStorageKey = `arsfamtech:intern:last-tab:${intern.application_id}`;
   const validTabs: Tab[] = ['overview', 'internship', 'mcq', 'project', 'payment', 'certificate'];
-  const getSavedTab = (): Tab => {
-    if (typeof window === 'undefined') return 'overview';
-    const hashTab = window.location.hash.replace('#intern-', '') as Tab;
-    if (validTabs.includes(hashTab)) return hashTab;
-    try {
-      const saved = window.localStorage.getItem(tabStorageKey) as Tab | null;
-      return saved && validTabs.includes(saved) ? saved : 'overview';
-    } catch {
-      return 'overview';
-    }
-  };
+  // Every new portal open starts on Overview. In-session navigation still
+  // works normally, but an old URL hash/localStorage/server tab cannot force
+  // the intern directly into Final Project or another workflow section.
+  const getSavedTab = (): Tab => 'overview';
   const [activeTab, setActiveTab] = useState<Tab>(getSavedTab);
   const activeTabRef = useRef<Tab>(activeTab);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -405,24 +398,31 @@ export default function InternDashboard({
         if (stateError) throw stateError;
         if (!stateData?.success) throw new Error(stateData?.error || 'Could not load your saved internship progress.');
         serverState = stateData;
-        const savedServerTab = stateData?.portal_state?.last_tab as Tab | undefined;
-        if (savedServerTab && validTabs.includes(savedServerTab)) {
-          activeTabRef.current = savedServerTab;
-          setActiveTab(savedServerTab);
-          try { window.localStorage.setItem(tabStorageKey, savedServerTab); } catch { /* storage may be unavailable */ }
-          window.history.replaceState({ ...(window.history.state || {}), arsFamtechInternPortal: true, internTab: savedServerTab }, '', `#intern-${savedServerTab}`);
-        } else {
-          // Existing browser progress is migrated once; a genuinely new intern starts at Welcome.
-          const firstSavedTab = getSavedTab();
-          void supabase.functions.invoke('generate-project', { body: { action: 'set-tab', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, tab: firstSavedTab } });
-        }
+        // Deliberately ignore portal_state.last_tab on initial load. The intern
+        // always lands on Overview; navigation choices are only for this session.
       } catch (stateError) {
         console.error('Could not load authoritative intern progress:', stateError);
         throw stateError;
       }
 
       if (appResult.error && !serverState?.application) throw appResult.error;
-      const app = (serverState?.application || appResult.data) as Application | null;
+      const directApplication = appResult.data || {};
+      const serverApplication = serverState?.application || {};
+      const app = {
+        ...directApplication,
+        ...serverApplication,
+        // Apps Script writes these fields directly to public.applications.
+        // Preserve them from the direct row if the progress endpoint returns
+        // a partial application projection without offer-letter columns.
+        offer_letter_path:
+          directApplication.offer_letter_path || serverApplication.offer_letter_path || null,
+        offer_letter_issued_at:
+          directApplication.offer_letter_issued_at || serverApplication.offer_letter_issued_at || null,
+        internship_start_date:
+          directApplication.internship_start_date || serverApplication.internship_start_date || null,
+        internship_end_date:
+          directApplication.internship_end_date || serverApplication.internship_end_date || null,
+      } as Application;
       setApplication(app);
 
       const [projectResult, paymentResult, certificateResult, mcqResult] =
@@ -498,17 +498,24 @@ export default function InternDashboard({
 
       const resolveStorageUrl = async (bucket: string, path?: string | null) => {
         if (!path) return null;
-        if (/^https?:\/\//i.test(path)) return path;
-        const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 3600);
-        if (error) {
-          console.error(`Could not create ${bucket} signed URL:`, error);
-          return null;
-        }
-        return data?.signedUrl || null;
+        const cleanPath = String(path).trim().replace(/^\/+/, '');
+        if (!cleanPath) return null;
+        if (/^https?:\/\//i.test(cleanPath)) return cleanPath;
+
+        const storage = supabase.storage.from(bucket);
+        const { data, error } = await storage.createSignedUrl(cleanPath, 60 * 60 * 24);
+        if (!error && data?.signedUrl) return data.signedUrl;
+
+        console.error(`Could not create ${bucket} signed URL for ${cleanPath}:`, error);
+        // Public buckets can still render if signed URL creation is unavailable.
+        const publicUrl = storage.getPublicUrl(cleanPath)?.data?.publicUrl;
+        return publicUrl || null;
       };
 
+      // The object path is the source of truth. Do not require the issue-date
+      // field as an extra gate: a valid uploaded PDF should still be previewed.
       setOfferPreviewUrl(
-        app?.offer_letter_issued_at && app.offer_letter_path
+        app?.offer_letter_path
           ? await resolveStorageUrl('offer-letters', app.offer_letter_path)
           : null
       );
