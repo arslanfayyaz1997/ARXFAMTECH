@@ -406,8 +406,8 @@ export default function InternDashboard({
       }
 
       if (appResult.error && !serverState?.application) throw appResult.error;
-      const directApplication = appResult.data || {};
-      const serverApplication = serverState?.application || {};
+      const directApplication = (appResult.data || {}) as Partial<Application>;
+      const serverApplication = (serverState?.application || {}) as Partial<Application>;
       const app = {
         ...directApplication,
         ...serverApplication,
