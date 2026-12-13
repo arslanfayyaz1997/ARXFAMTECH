@@ -35,22 +35,29 @@ declare global {
   }
 }
 
+let pdfJsLoadingPromise: Promise<any> | null = null;
+
 const loadPdfJsFromCdn = (): Promise<any> => {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfJsLoadingPromise) return pdfJsLoadingPromise;
 
-  return new Promise((resolve, reject) => {
+  pdfJsLoadingPromise = new Promise((resolve, reject) => {
     const existingScript = document.getElementById('arsfamtech-pdfjs-cdn') as HTMLScriptElement | null;
     const script = existingScript || document.createElement('script');
 
     const handleLoad = () => {
       if (!window.pdfjsLib) {
+        pdfJsLoadingPromise = null;
         reject(new Error('PDF.js loaded but its browser API was not found.'));
         return;
       }
       resolve(window.pdfjsLib);
     };
 
-    const handleError = () => reject(new Error('Could not load the PDF preview library.'));
+    const handleError = () => {
+      pdfJsLoadingPromise = null;
+      reject(new Error('Could not load the PDF preview library.'));
+    };
 
     script.addEventListener('load', handleLoad, { once: true });
     script.addEventListener('error', handleError, { once: true });
@@ -62,6 +69,8 @@ const loadPdfJsFromCdn = (): Promise<any> => {
       document.head.appendChild(script);
     }
   });
+
+  return pdfJsLoadingPromise;
 };
 
 type InternInfo = {
@@ -299,50 +308,95 @@ export default function InternDashboard({
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
+  const [offerPreviewStatus, setOfferPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [offerPreviewError, setOfferPreviewError] = useState('');
+  const [offerPreviewRetry, setOfferPreviewRetry] = useState(0);
   const offerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     let loadingTask: any = null;
+    let pdfDocument: any = null;
+    let renderTask: any = null;
+
+    // The canvas exists only while the My Internship tab is mounted.
+    // Re-run when the intern opens that tab, even if the URL loaded earlier.
+    if (!offerPreviewUrl || activeTab !== 'internship') {
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const renderOfferLetter = async () => {
-      const canvas = offerCanvasRef.current;
-      if (!offerPreviewUrl || !canvas) return;
+      setOfferPreviewStatus('loading');
+      setOfferPreviewError('');
 
       try {
-        // Load PDF.js directly from a CDN; no npm package or terminal command is needed.
+        const canvas = offerCanvasRef.current;
+        if (!canvas) throw new Error('The offer letter preview area is not ready.');
+
+        // Fetch the signed Supabase URL first, as in the working Internlytic flow.
+        // Passing PDF bytes to PDF.js avoids its separate cross-origin URL request.
+        const response = await fetch(offerPreviewUrl);
+        if (!response.ok) {
+          throw new Error(`Offer letter could not be fetched (${response.status}).`);
+        }
+
+        const pdfBlob = await response.blob();
+        if (!pdfBlob.size) throw new Error('The offer letter file is empty.');
+
+        const pdfBytes = new Uint8Array(await pdfBlob.arrayBuffer());
+        const pdfSignature = String.fromCharCode(...pdfBytes.slice(0, 5));
+        if (pdfSignature !== '%PDF-') {
+          throw new Error('The stored offer letter is not a valid PDF file.');
+        }
+        if (cancelled) return;
+
         const pdfjs = await loadPdfJsFromCdn();
         if (cancelled) return;
+
         pdfjs.GlobalWorkerOptions.workerSrc =
           'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-        loadingTask = pdfjs.getDocument({ url: offerPreviewUrl });
-        const pdf = await loadingTask.promise;
-        if (cancelled) return;
-        const page = await pdf.getPage(1);
+        loadingTask = pdfjs.getDocument({ data: pdfBytes });
+        pdfDocument = await loadingTask.promise;
         if (cancelled) return;
 
-        // Draw the complete A4 page directly onto the canvas: no iframe or PDF viewer.
+        const page = await pdfDocument.getPage(1);
+        if (cancelled) return;
+
         const baseViewport = page.getViewport({ scale: 1 });
-        const targetWidth = 860;
+        const availableWidth = canvas.parentElement?.clientWidth || 430;
+        const targetWidth = Math.min(860, Math.max(320, availableWidth * 2));
         const viewport = page.getViewport({ scale: targetWidth / baseViewport.width });
         const context = canvas.getContext('2d');
-        if (!context) return;
+        if (!context) throw new Error('Could not prepare the offer letter preview.');
+
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         canvas.style.width = '100%';
         canvas.style.height = 'auto';
-        await page.render({ canvasContext: context, viewport }).promise;
-      } catch (error) {
+
+        renderTask = page.render({ canvasContext: context, viewport });
+        await renderTask.promise;
+        if (!cancelled) setOfferPreviewStatus('ready');
+      } catch (error: any) {
+        if (cancelled) return;
         console.error('Offer letter preview failed:', error);
+        setOfferPreviewError(error?.message || 'The offer letter preview could not be loaded.');
+        setOfferPreviewStatus('error');
       }
     };
 
     void renderOfferLetter();
+
     return () => {
       cancelled = true;
-      if (loadingTask) void loadingTask.destroy();
+      try { renderTask?.cancel(); } catch { /* render may already be complete */ }
+      try { void pdfDocument?.destroy(); } catch { /* PDF may already be destroyed */ }
+      try { void loadingTask?.destroy(); } catch { /* loading may already be complete */ }
     };
-  }, [offerPreviewUrl]);
+  }, [offerPreviewUrl, activeTab, offerPreviewRetry]);
 
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
@@ -1104,12 +1158,31 @@ export default function InternDashboard({
         <div className="mt-5">
           {offerPreviewUrl ? (
             <>
-              <div className="mx-auto w-full max-w-[430px] bg-white">
+              <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                {offerPreviewStatus === 'loading' && (
+                  <div className="flex min-h-40 items-center justify-center gap-3 text-sm text-slate-500">
+                    <RefreshCw size={18} className="animate-spin" />
+                    Preparing your offer letter preview...
+                  </div>
+                )}
                 <canvas
                   ref={offerCanvasRef}
                   aria-label="Complete ARSFAMTECH internship offer letter"
-                  className="block h-auto w-full bg-white"
+                  className={`block h-auto w-full bg-white ${offerPreviewStatus === 'ready' ? '' : 'hidden'}`}
                 />
+                {offerPreviewStatus === 'error' && (
+                  <div className="p-5 text-center text-sm text-red-700">
+                    <p className="font-semibold">Preview could not be displayed.</p>
+                    <p className="mt-1 text-xs leading-5">{offerPreviewError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setOfferPreviewRetry((value) => value + 1)}
+                      className="mt-3 rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold hover:bg-red-50"
+                    >
+                      Retry preview
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="mt-4 flex justify-center">
                 <button
