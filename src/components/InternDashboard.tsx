@@ -92,6 +92,8 @@ type Application = {
   internship_end_date: string | null;
   offer_letter_issued_at: string | null;
   offer_letter_path: string | null;
+  certificate_pdf_path?: string | null;
+  lor_pdf_path?: string | null;
   admin_notes: string | null;
   test_mode?: boolean;
 };
@@ -307,6 +309,8 @@ export default function InternDashboard({
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
+  const [issuedCertificatePdfUrl, setIssuedCertificatePdfUrl] = useState<string | null>(null);
+  const [lorPdfUrl, setLorPdfUrl] = useState<string | null>(null);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
   const [offerPreviewStatus, setOfferPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [offerPreviewError, setOfferPreviewError] = useState('');
@@ -518,7 +522,7 @@ export default function InternDashboard({
       const appResult = await supabase
         .from('applications')
         .select(
-          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,admin_notes,test_mode'
+          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,certificate_pdf_path,lor_pdf_path,admin_notes,test_mode'
         )
         .eq('id', intern.application_id)
         .maybeSingle();
@@ -653,6 +657,18 @@ export default function InternDashboard({
       setOfferPreviewUrl(
         app?.offer_letter_path
           ? await resolveStorageUrl('offer-letters', app.offer_letter_path)
+          : null
+      );
+      // Completion PDFs are uploaded by Apps Script into the same Supabase
+      // bucket used by offer letters. Their object paths live on applications.
+      setIssuedCertificatePdfUrl(
+        app?.certificate_pdf_path
+          ? await resolveStorageUrl('offer-letters', app.certificate_pdf_path)
+          : null
+      );
+      setLorPdfUrl(
+        app?.lor_pdf_path
+          ? await resolveStorageUrl('offer-letters', app.lor_pdf_path)
           : null
       );
       const loadedCertificate = serverState ? serverState.certificate as Certificate | null : certificateResult.error ? null : certificateResult.data as Certificate | null;
@@ -1207,6 +1223,64 @@ export default function InternDashboard({
               <FileText className="text-[#64816A]" size={42} />
               <p className="mt-5 text-sm font-extrabold tracking-[0.12em] text-slate-700">OFFER LETTER NOT ISSUED YET</p>
               <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">Your official offer letter will appear here after it is issued by the ARSFAMTECH team.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {/* Official completion certificate PDF from Supabase Storage */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><Award size={22} /></div>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-bold text-slate-900">Internship Completion Certificate</h3>
+              <p className="text-sm text-slate-500">Your official issued certificate.</p>
+            </div>
+            {issuedCertificatePdfUrl && <StatusBadge status="issued" />}
+          </div>
+          {issuedCertificatePdfUrl ? (
+            <>
+              <div className="mt-5 h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <iframe title="Internship Completion Certificate PDF preview" src={`${issuedCertificatePdfUrl}#toolbar=0&navpanes=0`} className="h-full w-full" />
+              </div>
+              <button type="button" onClick={() => void downloadDocument(issuedCertificatePdfUrl, `ARSFAMTECH-Certificate-${intern.intern_id}.pdf`)} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E]">
+                <Download size={17} /> Download Certificate
+              </button>
+            </>
+          ) : (
+            <div className="mt-5 flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <FileText className="text-[#64816A]" size={38} />
+              <p className="mt-4 text-sm font-extrabold tracking-wide text-slate-700">CERTIFICATE NOT ISSUED YET</p>
+              <p className="mt-2 text-xs leading-5 text-slate-500">Your completion certificate will appear here after it has been issued.</p>
+            </div>
+          )}
+        </div>
+
+        {/* Letter of Recommendation PDF from Supabase Storage */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><FileCheck size={22} /></div>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-bold text-slate-900">Letter of Recommendation (LOR)</h3>
+              <p className="text-sm text-slate-500">Your official recommendation letter.</p>
+            </div>
+            {lorPdfUrl && <StatusBadge status="issued" />}
+          </div>
+          {lorPdfUrl ? (
+            <>
+              <div className="mt-5 h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <iframe title="Letter of Recommendation PDF preview" src={`${lorPdfUrl}#toolbar=0&navpanes=0`} className="h-full w-full" />
+              </div>
+              <button type="button" onClick={() => void downloadDocument(lorPdfUrl, `ARSFAMTECH-LOR-${intern.intern_id}.pdf`)} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E]">
+                <Download size={17} /> Download LOR
+              </button>
+            </>
+          ) : (
+            <div className="mt-5 flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <FileText className="text-[#64816A]" size={38} />
+              <p className="mt-4 text-sm font-extrabold tracking-wide text-slate-700">LOR NOT ISSUED YET</p>
+              <p className="mt-2 text-xs leading-5 text-slate-500">Your Letter of Recommendation will appear here after it has been issued.</p>
             </div>
           )}
         </div>
