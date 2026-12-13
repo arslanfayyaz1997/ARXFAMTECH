@@ -1558,10 +1558,24 @@ type InternInfo = {
 export default function App() {
   const [portalView, setPortalView] = useState<
     'website' | 'login' | 'admin' | 'intern'
-  >('website');
+  >(() => window.location.pathname.replace(/\/+$/, '') === '/intern-portal' ? 'login' : 'website');
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
   const [restoringInternSession, setRestoringInternSession] = useState(true);
+
+  // Keep portal navigation in sync with the browser URL and back/forward buttons.
+  useEffect(() => {
+    const syncPortalRoute = () => {
+      const path = window.location.pathname.replace(/\/+$/, '');
+      if (path === '/intern-portal') {
+        setPortalView(current => current === 'intern' || current === 'admin' ? current : 'login');
+      } else if (path !== '/verify-documents' && path !== '/verify' && path !== '/docverify') {
+        setPortalView('website');
+      }
+    };
+n    window.addEventListener('popstate', syncPortalRoute);
+    return () => window.removeEventListener('popstate', syncPortalRoute);
+  }, []);
 
   // Restore an existing intern session after refresh or when returning to the site.
   useEffect(() => {
@@ -1618,6 +1632,7 @@ if (
     return (
       <PortalLogin
         onBack={() => {
+          window.history.pushState({}, '', '/');
           setPortalView('website');
         }}
         onAdminLogin={() => setPortalView('admin')}
@@ -1726,7 +1741,12 @@ if (
       `}</style>
 
       <Header
-        onPortalClick={() => setPortalView('login')}
+        onPortalClick={() => {
+          if (window.location.pathname.replace(/\/+$/, '') !== '/intern-portal') {
+            window.history.pushState({}, '', '/intern-portal');
+          }
+          setPortalView('login');
+        }}
       />
 
       <main
