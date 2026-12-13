@@ -177,6 +177,7 @@ type McqResult = {
 
 type Tab =
   | 'overview'
+  | 'lor'
   | 'internship'
   | 'mcq'
   | 'project'
@@ -291,7 +292,7 @@ export default function InternDashboard({
   onLogout,
 }: InternDashboardProps) {
   const tabStorageKey = `arsfamtech:intern:last-tab:${intern.application_id}`;
-  const validTabs: Tab[] = ['overview', 'internship', 'mcq', 'project', 'payment', 'certificate'];
+  const validTabs: Tab[] = ['overview', 'lor', 'internship', 'mcq', 'project', 'payment', 'certificate'];
   // Every new portal open starts on Overview. In-session navigation still
   // works normally, but an old URL hash/localStorage/server tab cannot force
   // the intern directly into Final Project or another workflow section.
@@ -309,13 +310,20 @@ export default function InternDashboard({
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
-  const [issuedCertificatePdfUrl, setIssuedCertificatePdfUrl] = useState<string | null>(null);
-  const [lorPdfUrl, setLorPdfUrl] = useState<string | null>(null);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
   const [offerPreviewStatus, setOfferPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [offerPreviewError, setOfferPreviewError] = useState('');
   const [offerPreviewRetry, setOfferPreviewRetry] = useState(0);
   const offerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [lorPreviewUrl, setLorPreviewUrl] = useState<string | null>(null);
+  const [lorPreviewStatus, setLorPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [lorPreviewError, setLorPreviewError] = useState('');
+  const [lorPreviewRetry, setLorPreviewRetry] = useState(0);
+  const lorCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [certificatePreviewStatus, setCertificatePreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [certificatePreviewError, setCertificatePreviewError] = useState('');
+  const [certificatePreviewRetry, setCertificatePreviewRetry] = useState(0);
+  const certificateCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -403,6 +411,77 @@ export default function InternDashboard({
   }, [offerPreviewUrl, activeTab, offerPreviewRetry]);
 
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask: any = null;
+    let pdfDocument: any = null;
+    let renderTask: any = null;
+    if (!lorPreviewUrl || activeTab !== 'lor') return () => { cancelled = true; };
+    const renderPdf = async () => {
+      setLorPreviewStatus('loading'); setLorPreviewError('');
+      try {
+        const canvas = lorCanvasRef.current;
+        if (!canvas) throw new Error('The LOR preview area is not ready.');
+        const response = await fetch(lorPreviewUrl);
+        if (!response.ok) throw new Error(`LOR could not be fetched (${response.status}).`);
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('The LOR file is empty.');
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') throw new Error('The stored LOR is not a valid PDF file.');
+        if (cancelled) return;
+        const pdfjs = await loadPdfJsFromCdn(); if (cancelled) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        loadingTask = pdfjs.getDocument({ data: bytes }); pdfDocument = await loadingTask.promise;
+        const page = await pdfDocument.getPage(1); if (cancelled) return;
+        const base = page.getViewport({ scale: 1 });
+        const width = Math.min(860, Math.max(320, (canvas.parentElement?.clientWidth || 430) * 2));
+        const viewport = page.getViewport({ scale: width / base.width });
+        const context = canvas.getContext('2d'); if (!context) throw new Error('Could not prepare the LOR preview.');
+        canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height); canvas.style.width = '100%'; canvas.style.height = 'auto';
+        renderTask = page.render({ canvasContext: context, viewport }); await renderTask.promise;
+        if (!cancelled) setLorPreviewStatus('ready');
+      } catch (error: any) { if (!cancelled) { console.error('LOR preview failed:', error); setLorPreviewError(error?.message || 'The LOR preview could not be loaded.'); setLorPreviewStatus('error'); } }
+    };
+    void renderPdf();
+    return () => { cancelled = true; try { renderTask?.cancel(); } catch {} try { void pdfDocument?.destroy(); } catch {} try { void loadingTask?.destroy(); } catch {} };
+  }, [lorPreviewUrl, activeTab, lorPreviewRetry]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask: any = null;
+    let pdfDocument: any = null;
+    let renderTask: any = null;
+    if (!certificatePreviewUrl || activeTab !== 'certificate') return () => { cancelled = true; };
+    const renderPdf = async () => {
+      setCertificatePreviewStatus('loading'); setCertificatePreviewError('');
+      try {
+        const canvas = certificateCanvasRef.current;
+        if (!canvas) throw new Error('The certificate preview area is not ready.');
+        const response = await fetch(certificatePreviewUrl);
+        if (!response.ok) throw new Error(`Certificate could not be fetched (${response.status}).`);
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('The certificate file is empty.');
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') throw new Error('The stored certificate is not a valid PDF file.');
+        if (cancelled) return;
+        const pdfjs = await loadPdfJsFromCdn(); if (cancelled) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        loadingTask = pdfjs.getDocument({ data: bytes }); pdfDocument = await loadingTask.promise;
+        const page = await pdfDocument.getPage(1); if (cancelled) return;
+        const base = page.getViewport({ scale: 1 });
+        const width = Math.min(860, Math.max(320, (canvas.parentElement?.clientWidth || 430) * 2));
+        const viewport = page.getViewport({ scale: width / base.width });
+        const context = canvas.getContext('2d'); if (!context) throw new Error('Could not prepare the certificate preview.');
+        canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height); canvas.style.width = '100%'; canvas.style.height = 'auto';
+        renderTask = page.render({ canvasContext: context, viewport }); await renderTask.promise;
+        if (!cancelled) setCertificatePreviewStatus('ready');
+      } catch (error: any) { if (!cancelled) { console.error('Certificate preview failed:', error); setCertificatePreviewError(error?.message || 'The certificate preview could not be loaded.'); setCertificatePreviewStatus('error'); } }
+    };
+    void renderPdf();
+    return () => { cancelled = true; try { renderTask?.cancel(); } catch {} try { void pdfDocument?.destroy(); } catch {} try { void loadingTask?.destroy(); } catch {} };
+  }, [certificatePreviewUrl, activeTab, certificatePreviewRetry]);
+
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
   const [projectGenerationBusy, setProjectGenerationBusy] = useState(false);
   const [projectGenerationMessage, setProjectGenerationMessage] = useState('');
@@ -556,12 +635,12 @@ export default function InternDashboard({
         // a partial application projection without offer-letter columns.
         offer_letter_path:
           directApplication.offer_letter_path || serverApplication.offer_letter_path || null,
-        offer_letter_issued_at:
-          directApplication.offer_letter_issued_at || serverApplication.offer_letter_issued_at || null,
         certificate_pdf_path:
           directApplication.certificate_pdf_path || serverApplication.certificate_pdf_path || null,
         lor_pdf_path:
           directApplication.lor_pdf_path || serverApplication.lor_pdf_path || null,
+        offer_letter_issued_at:
+          directApplication.offer_letter_issued_at || serverApplication.offer_letter_issued_at || null,
         internship_start_date:
           directApplication.internship_start_date || serverApplication.internship_start_date || null,
         internship_end_date:
@@ -663,21 +742,19 @@ export default function InternDashboard({
           ? await resolveStorageUrl('offer-letters', app.offer_letter_path)
           : null
       );
-      setIssuedCertificatePdfUrl(
-        app?.certificate_pdf_path
-          ? await resolveStorageUrl('offer-letters', app.certificate_pdf_path)
-          : null
-      );
-      setLorPdfUrl(
+      setLorPreviewUrl(
         app?.lor_pdf_path
           ? await resolveStorageUrl('offer-letters', app.lor_pdf_path)
           : null
       );
       const loadedCertificate = serverState ? serverState.certificate as Certificate | null : certificateResult.error ? null : certificateResult.data as Certificate | null;
       const certificateIsIssued = Boolean(loadedCertificate && ['issued', 'approved', 'completed'].includes((loadedCertificate.status || '').toLowerCase()));
-      // The Claimed Certificate view now uses applications.certificate_pdf_path
-      // from the same offer-letters Storage bucket as the issued Offer Letter.
-      setCertificatePreviewUrl(null);
+      const issuedCertificatePath = app?.certificate_pdf_path || (certificateIsIssued ? loadedCertificate?.pdf_url : null);
+      setCertificatePreviewUrl(
+        issuedCertificatePath
+          ? await resolveStorageUrl(app?.certificate_pdf_path ? 'offer-letters' : 'certificates', issuedCertificatePath)
+          : null
+      );
       let loadedProject: InternProject | null = serverState ? serverState.project as InternProject | null : projectResult.error ? null : projectResult.data as InternProject | null;
       let projectGuideUrl: string | null = null;
       // Always ask the service-role endpoint for the assigned project. This also
@@ -807,7 +884,7 @@ export default function InternDashboard({
         : !paymentApprovedForAccess
           ? 'payment'
           : 'certificate';
-  const tabOrder: Tab[] = ['overview', 'internship', 'mcq', 'project', 'payment', 'certificate'];
+  const tabOrder: Tab[] = ['overview', 'lor', 'internship', 'mcq', 'project', 'payment', 'certificate'];
   const canOpenTab = (tab: Tab) => tabOrder.indexOf(tab) !== -1 && tabOrder.indexOf(tab) <= tabOrder.indexOf(currentStageTab);
 
   const selectTab = (tab: Tab) => {
@@ -886,16 +963,7 @@ export default function InternDashboard({
   const displayName = application?.full_name || intern.full_name || 'Not available';
 
   const program = application?.program || 'Not available';
-  const certificateInternId = intern.intern_id || 'Not available';
-  const certificateStartDate = formatDate(application?.internship_start_date);
-  const certificateEndDate = formatDate(application?.internship_end_date);
-  const certificateIssueDate = formatDate(certificate?.issue_date || payment?.reviewed_at);
-  // Keep long values inside their original placeholder boxes without moving static artwork.
-  const certificateNameFontSize = Math.max(2.0, 4.5 - Math.max(0, displayName.length - 18) * 0.055);
-  const certificateProgramFontSize = Math.max(0.34, 1.22 - Math.max(0, program.length - 16) * 0.025);
 
-  const offerUrl = application?.offer_letter_path;
-  const certificateUrl = certificate?.pdf_url;
 
   const renderOverview = () => (
     <div className="space-y-6">
@@ -1122,7 +1190,7 @@ export default function InternDashboard({
           <QuickLink
             icon={<FileCheck size={21} />}
             title="LOR"
-            onClick={() => selectTab('internship')}
+            onClick={() => selectTab('lor')}
           />
         </div>
       </div>
@@ -1233,37 +1301,6 @@ export default function InternDashboard({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><FileCheck size={22} /></div>
-          <div className="flex-1">
-            <h3 className="font-bold text-slate-900">Your Letter of Recommendation (LOR)</h3>
-            <p className="text-sm text-slate-500">Your official ARSFAMTECH recommendation letter.</p>
-          </div>
-          {lorPdfUrl && <StatusBadge status="issued" />}
-        </div>
-        <div className="mt-5">
-          {lorPdfUrl ? (
-            <>
-              <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <iframe title="ARSFAMTECH Letter of Recommendation PDF preview" src={lorPdfUrl} className="block h-[650px] w-full" />
-              </div>
-              <div className="mt-4 flex justify-center">
-                <button type="button" onClick={() => void downloadDocument(lorPdfUrl, `ARSFAMTECH-LOR-${intern.intern_id}.pdf`)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#274A2E]">
-                  <Download size={17} /> Download LOR
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-              <FileText className="text-[#64816A]" size={42} />
-              <p className="mt-5 text-sm font-extrabold tracking-[0.12em] text-slate-700">LOR NOT ISSUED YET</p>
-              <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">Your Letter of Recommendation will appear here after it is issued by the ARSFAMTECH team.</p>
-            </div>
-          )}
-        </div>
-      </div>
-
       {application?.admin_notes && (
         <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
           <h3 className="font-bold text-blue-900">Message from the team</h3>
@@ -1272,6 +1309,40 @@ export default function InternDashboard({
           </p>
         </div>
       )}
+    </div>
+  );
+
+  const renderLor = () => (
+    <div className="space-y-6">
+      <SectionHeading
+        eyebrow="Your documents"
+        title="Letter of Recommendation"
+        description="Your issued ARSFAMTECH Letter of Recommendation."
+      />
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><FileCheck size={22} /></div>
+          <div className="flex-1">
+            <h3 className="font-bold text-slate-900">Your Letter of Recommendation</h3>
+            <p className="text-sm text-slate-500">Your official LOR from ARSFAMTECH.</p>
+          </div>
+          {lorPreviewUrl && <StatusBadge status="issued" />}
+        </div>
+        <div className="mt-5">
+          {lorPreviewUrl ? (
+            <>
+              <div className="mx-auto w-full max-w-[430px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                {lorPreviewStatus === 'loading' && <div className="flex min-h-40 items-center justify-center gap-3 text-sm text-slate-500"><RefreshCw size={18} className="animate-spin" /> Preparing your LOR preview...</div>}
+                <canvas ref={lorCanvasRef} aria-label="Complete ARSFAMTECH Letter of Recommendation" className={`block h-auto w-full bg-white ${lorPreviewStatus === 'ready' ? '' : 'hidden'}`} />
+                {lorPreviewStatus === 'error' && <div className="p-5 text-center text-sm text-red-700"><p className="font-semibold">Preview could not be displayed.</p><p className="mt-1 text-xs leading-5">{lorPreviewError}</p><button type="button" onClick={() => setLorPreviewRetry((v) => v + 1)} className="mt-3 rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold hover:bg-red-50">Retry preview</button></div>}
+              </div>
+              <div className="mt-4 flex justify-center"><button type="button" onClick={() => void downloadDocument(lorPreviewUrl, `ARSFAMTECH-LOR-${intern.intern_id}.pdf`)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#274A2E]"><Download size={17} /> Download LOR</button></div>
+            </>
+          ) : (
+            <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center"><FileText className="text-[#64816A]" size={42} /><p className="mt-5 text-sm font-extrabold tracking-[0.12em] text-slate-700">LOR NOT ISSUED YET</p><p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">Your Letter of Recommendation will appear here after it is issued.</p></div>
+          )}
+        </div>
+      </div>
     </div>
   );
 
@@ -2073,65 +2144,82 @@ export default function InternDashboard({
   const renderCertificate = () => {
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
     return (
-      <div className="space-y-6">
-        <JourneyProgressCard />
-        <SectionHeading
-          eyebrow="Your achievement"
-          title={paymentApproved ? 'Claim Your Certificate' : 'Certificate'}
-          description={paymentApproved ? 'Your payment is approved. Your internship journey progress is now complete.' : 'Your official ARSFAMTECH internship completion certificate.'}
-        />
-        {paymentApproved && <button type="button" onClick={() => { setShowGraduationCelebration(true); window.setTimeout(() => setShowGraduationCelebration(false), 6500); }} className="inline-flex items-center gap-2 border border-[#355E3B] bg-white px-4 py-2 text-sm font-bold text-[#355E3B] transition hover:bg-[#F0F5EF]"><Sparkles size={16} /> Celebrate Again</button>}
+    <div className="space-y-6">
+      <JourneyProgressCard />
+      <SectionHeading
+        eyebrow="Your achievement"
+        title={paymentApproved ? 'Claim Your Certificate' : 'Certificate'}
+        description={paymentApproved ? 'Your payment is approved. Your internship journey progress is now complete.' : 'Your official ARSFAMTECH internship completion certificate.'}
+      />
+      {paymentApproved && <button type="button" onClick={() => { setShowGraduationCelebration(true); window.setTimeout(() => setShowGraduationCelebration(false), 6500); }} className="inline-flex items-center gap-2 border border-[#355E3B] bg-white px-4 py-2 text-sm font-bold text-[#355E3B] transition hover:bg-[#F0F5EF]"><Sparkles size={16} /> Celebrate Again</button>}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="bg-gradient-to-r from-[#274A2E] to-[#527B57] p-6 text-white sm:p-8">
-            <Award size={34} />
-            <h3 className="mt-4 text-2xl font-bold">Your achievement matters.</h3>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-green-50/90">Your official completion certificate issued by ARSFAMTECH.</p>
-          </div>
-          <div className="p-5 sm:p-7">
-            {issuedCertificatePdfUrl ? (
-              <>
-                <div className="flex items-center gap-3">
-                  <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><CheckCircle2 size={24} /></div>
-                  <div><h4 className="font-bold text-slate-900">Your official certificate is ready.</h4><p className="text-sm text-slate-500">This PDF is loaded directly from your Supabase Storage certificate file.</p></div>
-                </div>
-                <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  <iframe title="ARSFAMTECH Internship Completion Certificate PDF preview" src={issuedCertificatePdfUrl} className="block h-[720px] w-full bg-white" />
-                </div>
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <button type="button" onClick={() => void downloadDocument(issuedCertificatePdfUrl, `ARSFAMTECH-Certificate-${intern.intern_id}.pdf`)} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E]"><Download size={18} /> Download Certificate</button>
-                  <a href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(`${program} Internship Certificate`)}&organizationName=ARSFAMTECH&certId=${encodeURIComponent(certificate?.certificate_id || intern.intern_id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] transition hover:bg-[#F0F5EF]">Add to LinkedIn</a>
-                </div>
-              </>
-            ) : (
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="bg-gradient-to-r from-[#274A2E] to-[#527B57] p-6 text-white sm:p-8">
+          <Award size={34} />
+          <h3 className="mt-4 text-2xl font-bold">Your achievement matters.</h3>
+          <p className="mt-2 max-w-lg text-sm leading-6 text-green-50/90">
+            Complete your internship journey and receive your official
+            certificate from ARSFAMTECH.
+          </p>
+        </div>
+
+        <div className="p-5 sm:p-7">
+          {certificatePreviewUrl ? (
+            <>
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><CheckCircle2 size={24} /></div>
+                <div><h4 className="font-bold text-slate-900">Your issued certificate is ready.</h4><p className="text-sm text-slate-500">Your original issued PDF is shown below. You can download the same document.</p></div>
+              </div>
+              <div className="mt-5 mx-auto w-full max-w-[430px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                {certificatePreviewStatus === 'loading' && <div className="flex min-h-40 items-center justify-center gap-3 text-sm text-slate-500"><RefreshCw size={18} className="animate-spin" /> Preparing your certificate preview...</div>}
+                <canvas ref={certificateCanvasRef} aria-label="Complete ARSFAMTECH issued completion certificate" className={`block h-auto w-full bg-white ${certificatePreviewStatus === 'ready' ? '' : 'hidden'}`} />
+                {certificatePreviewStatus === 'error' && <div className="p-5 text-center text-sm text-red-700"><p className="font-semibold">Preview could not be displayed.</p><p className="mt-1 text-xs leading-5">{certificatePreviewError}</p><button type="button" onClick={() => setCertificatePreviewRetry((v) => v + 1)} className="mt-3 rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold hover:bg-red-50">Retry preview</button></div>}
+              </div>
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <DateBox label="Certificate ID" value={certificate?.certificate_id || intern.intern_id} />
+                <DateBox label="Issue date" value={formatDate(certificate?.issue_date || payment?.reviewed_at)} />
+                <DateBox label="Internship track" value={certificate?.internship_track || program} />
+              </div>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button type="button" disabled={!certificatePreviewUrl} onClick={() => certificatePreviewUrl && void downloadDocument(certificatePreviewUrl, `ARSFAMTECH-Certificate-${intern.intern_id}.pdf`)} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50">
+                  <Download size={18} /> Download Certificate
+                </button>
+                <a href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(`${program} Internship Certificate`)}&organizationName=ARSFAMTECH&certId=${encodeURIComponent(certificate?.certificate_id || intern.intern_id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] transition hover:bg-[#F0F5EF]">Add to LinkedIn</a>
+              </div>
+              <div className="mt-8 border-t border-slate-200 pt-7">
+                <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Your voice matters</p><h4 className="mt-1 text-xl font-extrabold text-slate-900">Share Your Journey with ARSFAMTECH</h4><p className="mt-2 text-sm leading-6 text-slate-500">Tell us about your internship experience, what you learned, and what could be improved.</p></div>
+                <form onSubmit={submitExperience} className="space-y-4">
+                  <label className="block text-sm font-semibold text-slate-700">Your experience<textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="Write about your learning experience..." className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10" required /></label>
+                  <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#355E3B]" /><span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and message publicly after approval. If unchecked, my message will only be visible to the administration team.</span></label>
+                  {experienceRecord?.status && <p className="text-xs text-slate-500">Current review status: <strong>{statusLabel(experienceRecord.status)}</strong></p>}
+                  {experienceNotice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
+                  {experienceError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
+                  <div className="flex flex-wrap gap-3"><button type="submit" disabled={experienceBusy} className="inline-flex min-h-11 items-center justify-center bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-60">{experienceBusy ? 'Please wait...' : experienceRecord ? 'Update My Message' : 'Submit My Message'}</button>{experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-11 items-center justify-center border border-rose-300 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">Delete My Message</button>}</div>
+                </form>
+              </div>
+            </>
+          ) : (
+            <>
               <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50">
-                <div className="flex min-h-[320px] flex-col items-center justify-center bg-white p-6 text-center">
+                <div className="flex aspect-[297/210] flex-col items-center justify-center bg-white p-6 text-center">
                   <Award className="text-[#64816A]" size={42} />
-                  <p className="mt-5 text-sm font-extrabold tracking-[0.14em] text-slate-700">CERTIFICATE NOT AVAILABLE YET</p>
-                  <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">Your issued certificate PDF will appear here when its file path is saved in your application record.</p>
+                  <p className="mt-5 text-sm font-extrabold tracking-[0.14em] text-slate-700">COMPLETE JOURNEY FOR CERTIFICATION</p>
+                  <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">Your certificate unlocks automatically after your payment is approved by the ARSFAMTECH admin team.</p>
                 </div>
               </div>
-            )}
-            <div className="mt-8 border-t border-slate-200 pt-7">
-              <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Your voice matters</p><h4 className="mt-1 text-xl font-extrabold text-slate-900">Share Your Journey with ARSFAMTECH</h4><p className="mt-2 text-sm leading-6 text-slate-500">Tell us about your internship experience, what you learned, and what could be improved.</p></div>
-              <form onSubmit={submitExperience} className="space-y-4">
-                <label className="block text-sm font-semibold text-slate-700">Your experience<textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="Write about your learning experience..." className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10" required /></label>
-                <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#355E3B]" /><span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and message publicly after approval. If unchecked, my message will only be visible to the administration team.</span></label>
-                {experienceRecord?.status && <p className="text-xs text-slate-500">Current review status: <strong>{statusLabel(experienceRecord.status)}</strong></p>}
-                {experienceNotice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
-                {experienceError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
-                <div className="flex flex-wrap gap-3"><button type="submit" disabled={experienceBusy} className="inline-flex min-h-11 items-center justify-center bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-60">{experienceBusy ? 'Please wait...' : experienceRecord ? 'Update My Message' : 'Submit My Message'}</button>{experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-11 items-center justify-center border border-rose-300 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">Delete My Message</button>}</div>
-              </form>
-            </div>
-          </div>
+              <p className="mt-4 text-sm text-slate-500">Certificate status: {paymentApproved ? 'Ready to claim' : statusLabel(certificate?.status || 'not_issued')}</p>
+            </>
+          )}
         </div>
       </div>
+    </div>
     );
   };
 
   const safeActiveTab: Tab = canOpenTab(activeTab) ? activeTab : currentStageTab;
   const content = {
     overview: renderOverview,
+    lor: renderLor,
     internship: renderInternship,
     mcq: renderMcq,
     project: renderProject,
@@ -2266,7 +2354,7 @@ export default function InternDashboard({
               </button>
               <div>
                 <p className="text-sm font-bold text-slate-900">
-                  {navigation.find((item) => item.id === safeActiveTab)?.label}
+                  {navigation.find((item) => item.id === safeActiveTab)?.label || (safeActiveTab === 'lor' ? 'Letter of Recommendation' : '')}
                 </p>
                 <p className="hidden text-xs text-slate-500 sm:block">
                   Your ARSFAMTECH learning journey
