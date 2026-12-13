@@ -92,7 +92,6 @@ type Application = {
   internship_end_date: string | null;
   offer_letter_issued_at: string | null;
   offer_letter_path: string | null;
-  lor_pdf_path?: string | null;
   admin_notes: string | null;
   test_mode?: boolean;
 };
@@ -308,7 +307,6 @@ export default function InternDashboard({
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
-  const [lorPdfUrl, setLorPdfUrl] = useState<string | null>(null);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
   const [offerPreviewStatus, setOfferPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [offerPreviewError, setOfferPreviewError] = useState('');
@@ -520,7 +518,7 @@ export default function InternDashboard({
       const appResult = await supabase
         .from('applications')
         .select(
-          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,lor_pdf_path,admin_notes,test_mode'
+          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,admin_notes,test_mode'
         )
         .eq('id', intern.application_id)
         .maybeSingle();
@@ -655,11 +653,6 @@ export default function InternDashboard({
       setOfferPreviewUrl(
         app?.offer_letter_path
           ? await resolveStorageUrl('offer-letters', app.offer_letter_path)
-          : null
-      );
-      setLorPdfUrl(
-        app?.lor_pdf_path
-          ? await resolveStorageUrl('offer-letters', app.lor_pdf_path)
           : null
       );
       const loadedCertificate = serverState ? serverState.certificate as Certificate | null : certificateResult.error ? null : certificateResult.data as Certificate | null;
@@ -1089,7 +1082,7 @@ export default function InternDashboard({
           <Sparkles className="text-[#64816A]" size={22} />
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           <QuickLink
             icon={<FileText size={21} />}
             title="Offer letter"
@@ -1104,11 +1097,6 @@ export default function InternDashboard({
             icon={<FolderKanban size={21} />}
             title="My project"
             onClick={() => selectTab('project')}
-          />
-          <QuickLink
-            icon={<FileCheck size={21} />}
-            title="LOR"
-            onClick={() => selectTab('internship')}
           />
           <QuickLink
             icon={<Award size={21} />}
@@ -1222,34 +1210,6 @@ export default function InternDashboard({
             </div>
           )}
         </div>
-      </div>
-
-      {/* Letter of Recommendation PDF from Supabase Storage */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><FileCheck size={22} /></div>
-            <div className="min-w-0 flex-1">
-              <h3 className="font-bold text-slate-900">Letter of Recommendation (LOR)</h3>
-              <p className="text-sm text-slate-500">Your official recommendation letter.</p>
-            </div>
-            {lorPdfUrl && <StatusBadge status="issued" />}
-          </div>
-          {lorPdfUrl ? (
-            <>
-              <div className="mt-5 h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                <iframe title="Letter of Recommendation PDF preview" src={`${lorPdfUrl}#toolbar=0&navpanes=0`} className="h-full w-full" />
-              </div>
-              <button type="button" onClick={() => void downloadDocument(lorPdfUrl, `ARSFAMTECH-LOR-${intern.intern_id}.pdf`)} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E]">
-                <Download size={17} /> Download LOR
-              </button>
-            </>
-          ) : (
-            <div className="mt-5 flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-              <FileText className="text-[#64816A]" size={38} />
-              <p className="mt-4 text-sm font-extrabold tracking-wide text-slate-700">LOR NOT ISSUED YET</p>
-              <p className="mt-2 text-xs leading-5 text-slate-500">Your Letter of Recommendation will appear here after it has been issued.</p>
-            </div>
-          )}
       </div>
 
       {application?.admin_notes && (
