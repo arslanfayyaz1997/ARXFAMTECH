@@ -28,6 +28,42 @@ import {
   X,
 } from 'lucide-react';
 
+
+declare global {
+  interface Window {
+    pdfjsLib?: any;
+  }
+}
+
+const loadPdfJsFromCdn = (): Promise<any> => {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+
+  return new Promise((resolve, reject) => {
+    const existingScript = document.getElementById('arsfamtech-pdfjs-cdn') as HTMLScriptElement | null;
+    const script = existingScript || document.createElement('script');
+
+    const handleLoad = () => {
+      if (!window.pdfjsLib) {
+        reject(new Error('PDF.js loaded but its browser API was not found.'));
+        return;
+      }
+      resolve(window.pdfjsLib);
+    };
+
+    const handleError = () => reject(new Error('Could not load the PDF preview library.'));
+
+    script.addEventListener('load', handleLoad, { once: true });
+    script.addEventListener('error', handleError, { once: true });
+
+    if (!existingScript) {
+      script.id = 'arsfamtech-pdfjs-cdn';
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  });
+};
+
 type InternInfo = {
   application_id: string;
   full_name: string;
@@ -263,6 +299,51 @@ export default function InternDashboard({
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
+  const offerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask: any = null;
+
+    const renderOfferLetter = async () => {
+      const canvas = offerCanvasRef.current;
+      if (!offerPreviewUrl || !canvas) return;
+
+      try {
+        // Load PDF.js directly from a CDN; no npm package or terminal command is needed.
+        const pdfjs = await loadPdfJsFromCdn();
+        if (cancelled) return;
+        pdfjs.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        loadingTask = pdfjs.getDocument({ url: offerPreviewUrl });
+        const pdf = await loadingTask.promise;
+        if (cancelled) return;
+        const page = await pdf.getPage(1);
+        if (cancelled) return;
+
+        // Draw the complete A4 page directly onto the canvas: no iframe or PDF viewer.
+        const baseViewport = page.getViewport({ scale: 1 });
+        const targetWidth = 860;
+        const viewport = page.getViewport({ scale: targetWidth / baseViewport.width });
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+        await page.render({ canvasContext: context, viewport }).promise;
+      } catch (error) {
+        console.error('Offer letter preview failed:', error);
+      }
+    };
+
+    void renderOfferLetter();
+    return () => {
+      cancelled = true;
+      if (loadingTask) void loadingTask.destroy();
+    };
+  }, [offerPreviewUrl]);
+
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
   const [projectInstructionsUrl, setProjectInstructionsUrl] = useState<string | null>(null);
   const [projectGenerationBusy, setProjectGenerationBusy] = useState(false);
@@ -1024,20 +1105,11 @@ export default function InternDashboard({
           {offerPreviewUrl ? (
             <>
               <div className="mx-auto w-full max-w-[430px] bg-white">
-                <div className="aspect-[210/297] w-full bg-white">
-                  <object
-                    data={offerPreviewUrl}
-                    type="application/pdf"
-                    aria-label="ARSFAMTECH internship offer letter"
-                    className="block h-full w-full border-0 bg-white"
-                  >
-                    <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                      <FileText size={38} className="text-[#64816A]" />
-                      <p className="mt-3 text-sm font-semibold text-slate-700">Offer letter preview is not supported in this browser.</p>
-                      <p className="mt-1 text-xs text-slate-500">Use the download button below to save your official PDF.</p>
-                    </div>
-                  </object>
-                </div>
+                <canvas
+                  ref={offerCanvasRef}
+                  aria-label="Complete ARSFAMTECH internship offer letter"
+                  className="block h-auto w-full bg-white"
+                />
               </div>
               <div className="mt-4 flex justify-center">
                 <button
