@@ -1573,7 +1573,7 @@ export default function App() {
         setPortalView('website');
       }
     };
-n    window.addEventListener('popstate', syncPortalRoute);
+    window.addEventListener('popstate', syncPortalRoute);
     return () => window.removeEventListener('popstate', syncPortalRoute);
   }, []);
 
