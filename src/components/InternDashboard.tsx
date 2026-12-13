@@ -92,6 +92,8 @@ type Application = {
   internship_end_date: string | null;
   offer_letter_issued_at: string | null;
   offer_letter_path: string | null;
+  certificate_pdf_path?: string | null;
+  lor_pdf_path?: string | null;
   admin_notes: string | null;
   test_mode?: boolean;
 };
@@ -307,6 +309,8 @@ export default function InternDashboard({
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [attempts, setAttempts] = useState<McqAttempt[]>([]);
   const [offerPreviewUrl, setOfferPreviewUrl] = useState<string | null>(null);
+  const [issuedCertificatePdfUrl, setIssuedCertificatePdfUrl] = useState<string | null>(null);
+  const [lorPdfUrl, setLorPdfUrl] = useState<string | null>(null);
   const [offerDownloadBusy, setOfferDownloadBusy] = useState(false);
   const [offerPreviewStatus, setOfferPreviewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [offerPreviewError, setOfferPreviewError] = useState('');
@@ -518,7 +522,7 @@ export default function InternDashboard({
       const appResult = await supabase
         .from('applications')
         .select(
-          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,admin_notes,test_mode'
+          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,certificate_pdf_path,lor_pdf_path,admin_notes,test_mode'
         )
         .eq('id', intern.application_id)
         .maybeSingle();
@@ -554,6 +558,10 @@ export default function InternDashboard({
           directApplication.offer_letter_path || serverApplication.offer_letter_path || null,
         offer_letter_issued_at:
           directApplication.offer_letter_issued_at || serverApplication.offer_letter_issued_at || null,
+        certificate_pdf_path:
+          directApplication.certificate_pdf_path || serverApplication.certificate_pdf_path || null,
+        lor_pdf_path:
+          directApplication.lor_pdf_path || serverApplication.lor_pdf_path || null,
         internship_start_date:
           directApplication.internship_start_date || serverApplication.internship_start_date || null,
         internship_end_date:
@@ -655,13 +663,21 @@ export default function InternDashboard({
           ? await resolveStorageUrl('offer-letters', app.offer_letter_path)
           : null
       );
-      const loadedCertificate = serverState ? serverState.certificate as Certificate | null : certificateResult.error ? null : certificateResult.data as Certificate | null;
-      const certificateIsIssued = Boolean(loadedCertificate && ['issued', 'approved', 'completed'].includes((loadedCertificate.status || '').toLowerCase()));
-      setCertificatePreviewUrl(
-        certificateIsIssued && loadedCertificate?.pdf_url
-          ? await resolveStorageUrl('certificates', loadedCertificate.pdf_url)
+      setIssuedCertificatePdfUrl(
+        app?.certificate_pdf_path
+          ? await resolveStorageUrl('offer-letters', app.certificate_pdf_path)
           : null
       );
+      setLorPdfUrl(
+        app?.lor_pdf_path
+          ? await resolveStorageUrl('offer-letters', app.lor_pdf_path)
+          : null
+      );
+      const loadedCertificate = serverState ? serverState.certificate as Certificate | null : certificateResult.error ? null : certificateResult.data as Certificate | null;
+      const certificateIsIssued = Boolean(loadedCertificate && ['issued', 'approved', 'completed'].includes((loadedCertificate.status || '').toLowerCase()));
+      // The Claimed Certificate view now uses applications.certificate_pdf_path
+      // from the same offer-letters Storage bucket as the issued Offer Letter.
+      setCertificatePreviewUrl(null);
       let loadedProject: InternProject | null = serverState ? serverState.project as InternProject | null : projectResult.error ? null : projectResult.data as InternProject | null;
       let projectGuideUrl: string | null = null;
       // Always ask the service-role endpoint for the assigned project. This also
@@ -1082,7 +1098,7 @@ export default function InternDashboard({
           <Sparkles className="text-[#64816A]" size={22} />
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
           <QuickLink
             icon={<FileText size={21} />}
             title="Offer letter"
@@ -1102,6 +1118,11 @@ export default function InternDashboard({
             icon={<Award size={21} />}
             title="Certificate"
             onClick={() => selectTab('certificate')}
+          />
+          <QuickLink
+            icon={<FileCheck size={21} />}
+            title="LOR"
+            onClick={() => selectTab('internship')}
           />
         </div>
       </div>
@@ -1207,6 +1228,37 @@ export default function InternDashboard({
               <FileText className="text-[#64816A]" size={42} />
               <p className="mt-5 text-sm font-extrabold tracking-[0.12em] text-slate-700">OFFER LETTER NOT ISSUED YET</p>
               <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">Your official offer letter will appear here after it is issued by the ARSFAMTECH team.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><FileCheck size={22} /></div>
+          <div className="flex-1">
+            <h3 className="font-bold text-slate-900">Your Letter of Recommendation (LOR)</h3>
+            <p className="text-sm text-slate-500">Your official ARSFAMTECH recommendation letter.</p>
+          </div>
+          {lorPdfUrl && <StatusBadge status="issued" />}
+        </div>
+        <div className="mt-5">
+          {lorPdfUrl ? (
+            <>
+              <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <iframe title="ARSFAMTECH Letter of Recommendation PDF preview" src={lorPdfUrl} className="block h-[650px] w-full" />
+              </div>
+              <div className="mt-4 flex justify-center">
+                <button type="button" onClick={() => void downloadDocument(lorPdfUrl, `ARSFAMTECH-LOR-${intern.intern_id}.pdf`)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#274A2E]">
+                  <Download size={17} /> Download LOR
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <FileText className="text-[#64816A]" size={42} />
+              <p className="mt-5 text-sm font-extrabold tracking-[0.12em] text-slate-700">LOR NOT ISSUED YET</p>
+              <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500">Your Letter of Recommendation will appear here after it is issued by the ARSFAMTECH team.</p>
             </div>
           )}
         </div>
@@ -2021,106 +2073,59 @@ export default function InternDashboard({
   const renderCertificate = () => {
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
     return (
-    <div className="space-y-6">
-      <JourneyProgressCard />
-      <SectionHeading
-        eyebrow="Your achievement"
-        title={paymentApproved ? 'Claim Your Certificate' : 'Certificate'}
-        description={paymentApproved ? 'Your payment is approved. Your internship journey progress is now complete.' : 'Your official ARSFAMTECH internship completion certificate.'}
-      />
-      {paymentApproved && <button type="button" onClick={() => { setShowGraduationCelebration(true); window.setTimeout(() => setShowGraduationCelebration(false), 6500); }} className="inline-flex items-center gap-2 border border-[#355E3B] bg-white px-4 py-2 text-sm font-bold text-[#355E3B] transition hover:bg-[#F0F5EF]"><Sparkles size={16} /> Celebrate Again</button>}
+      <div className="space-y-6">
+        <JourneyProgressCard />
+        <SectionHeading
+          eyebrow="Your achievement"
+          title={paymentApproved ? 'Claim Your Certificate' : 'Certificate'}
+          description={paymentApproved ? 'Your payment is approved. Your internship journey progress is now complete.' : 'Your official ARSFAMTECH internship completion certificate.'}
+        />
+        {paymentApproved && <button type="button" onClick={() => { setShowGraduationCelebration(true); window.setTimeout(() => setShowGraduationCelebration(false), 6500); }} className="inline-flex items-center gap-2 border border-[#355E3B] bg-white px-4 py-2 text-sm font-bold text-[#355E3B] transition hover:bg-[#F0F5EF]"><Sparkles size={16} /> Celebrate Again</button>}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="bg-gradient-to-r from-[#274A2E] to-[#527B57] p-6 text-white sm:p-8">
-          <Award size={34} />
-          <h3 className="mt-4 text-2xl font-bold">Your achievement matters.</h3>
-          <p className="mt-2 max-w-lg text-sm leading-6 text-green-50/90">
-            Complete your internship journey and receive your official
-            certificate from ARSFAMTECH.
-          </p>
-        </div>
-
-        <div className="p-5 sm:p-7">
-          {paymentApproved ? (
-            <>
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><CheckCircle2 size={24} /></div>
-                <div><h4 className="font-bold text-slate-900">Your certificate is ready to claim.</h4><p className="text-sm text-slate-500">Preview generated from the ARSFAMTECH certificate design. Use Save as PDF to keep your copy.</p></div>
-              </div>
-              <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                <div id="arsfamtech-certificate-preview" className="relative aspect-[842.25/595.5] w-full bg-white [container-type:inline-size]">
-                  <style>{`@font-face{font-family:'The Seasons';src:url('/fonts/arsfamtech-the-seasons.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:'Poppins';src:url('/fonts/arsfamtech-poppins-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}@font-face{font-family:'Open Sans';src:url('/fonts/arsfamtech-open-sans-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}`}</style>
-                  <img src="/arsfamtech-certificate-template.png" alt="ARSFAMTECH original certificate template" className="absolute inset-0 h-full w-full object-fill" />
-                  {/* Dynamic values only: all static certificate wording remains in the original PDF artwork. */}
-                  <div className="absolute left-[35.43%] top-[39.36%] flex h-[6.6%] w-[29.15%] items-center justify-center whitespace-nowrap px-1 text-center text-[#26364e]" style={{ fontFamily: '\'The Seasons\', serif', fontSize: `${certificateNameFontSize}cqw`, lineHeight: 1 }}>{displayName}</div>
-                  <div className="absolute left-[48.22%] top-[49.63%] flex h-[3.1%] w-[10.16%] items-center whitespace-nowrap text-left font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: `${certificateProgramFontSize}cqw`, lineHeight: 1 }}>{program}</div>
-                  <div className="absolute left-[20.5%] top-[52.65%] flex h-[3.1%] w-[21.17%] items-center whitespace-nowrap font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.05cqw', lineHeight: 1 }}>{certificateStartDate}</div>
-                  <div className="absolute left-[44.05%] top-[52.65%] flex h-[3.1%] w-[20.4%] items-center whitespace-nowrap font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.05cqw', lineHeight: 1 }}>{certificateEndDate}</div>
-                  {/* The INTERN ID label is already printed in the background; add only its value. */}
-                  <div className="absolute left-[26.4%] top-[68.9%] flex h-[2.2%] w-[9.7%] items-center whitespace-nowrap font-bold tracking-[0.08em] text-[#26364e]" style={{ fontFamily: '\'Open Sans\', sans-serif', fontSize: '0.92cqw', lineHeight: 1 }}>{certificateInternId}</div>
-                  {/* ISSUE DATE: is also part of the original artwork; this is only its value. */}
-                  <div className="absolute left-[16.4%] top-[74.05%] flex h-[2.2%] w-[20.1%] items-center whitespace-nowrap font-bold tracking-[0.06em] text-[#26364e]" style={{ fontFamily: '\'Open Sans\', sans-serif', fontSize: '0.92cqw', lineHeight: 1 }}>{certificateIssueDate}</div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="bg-gradient-to-r from-[#274A2E] to-[#527B57] p-6 text-white sm:p-8">
+            <Award size={34} />
+            <h3 className="mt-4 text-2xl font-bold">Your achievement matters.</h3>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-green-50/90">Your official completion certificate issued by ARSFAMTECH.</p>
+          </div>
+          <div className="p-5 sm:p-7">
+            {issuedCertificatePdfUrl ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-xl bg-green-50 p-3 text-[#355E3B]"><CheckCircle2 size={24} /></div>
+                  <div><h4 className="font-bold text-slate-900">Your official certificate is ready.</h4><p className="text-sm text-slate-500">This PDF is loaded directly from your Supabase Storage certificate file.</p></div>
                 </div>
-              </div>
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <DateBox label="Certificate ID" value={certificate?.certificate_id || intern.intern_id} />
-                <DateBox label="Issue date" value={formatDate(certificate?.issue_date || payment?.reviewed_at)} />
-                <DateBox label="Internship track" value={certificate?.internship_track || program} />
-              </div>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button type="button" onClick={() => {
-                  const printWindow = window.open('', '_blank');
-                  if (!printWindow) return;
-                  const template = `${window.location.origin}/arsfamtech-certificate-template.png`;
-                  const safe = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] as string));
-                  const nameSize = Math.max(17, 34 - Math.max(0, displayName.length - 18) * 0.4);
-                  const programSize = Math.max(4, 11 - Math.max(0, program.length - 16) * 0.22);
-                  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>ARSFAMTECH Certificate - ${safe(displayName)}</title><style>
-                    @font-face{font-family:"The Seasons";src:url("${window.location.origin}/fonts/arsfamtech-the-seasons.ttf") format("truetype");font-weight:400}
-                    @font-face{font-family:Poppins;src:url("${window.location.origin}/fonts/arsfamtech-poppins-bold.ttf") format("truetype");font-weight:700}
-                    @font-face{font-family:"Open Sans";src:url("${window.location.origin}/fonts/arsfamtech-open-sans-bold.ttf") format("truetype");font-weight:700}
-                    @page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;width:297mm;height:210mm}.sheet{width:297mm;height:210mm;position:relative;overflow:hidden}.sheet img{position:absolute;inset:0;width:100%;height:100%}
-                    .name{position:absolute;left:35.43%;top:39.36%;width:29.15%;height:6.6%;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:"The Seasons",serif;font-size:${nameSize}pt;line-height:1;color:#26364e}
-                    .program{position:absolute;left:48.22%;top:49.63%;width:10.16%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 ${programSize}pt Poppins,sans-serif;line-height:1;color:#26364e}
-                    .start{position:absolute;left:20.5%;top:52.65%;width:21.17%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 8pt Poppins,sans-serif;line-height:1;color:#26364e}
-                    .end{position:absolute;left:44.05%;top:52.65%;width:20.4%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 8pt Poppins,sans-serif;line-height:1;color:#26364e}
-                    .intern{position:absolute;left:26.4%;top:68.9%;width:9.7%;height:2.2%;display:flex;align-items:center;white-space:nowrap;font:700 7pt "Open Sans",sans-serif;letter-spacing:.5pt;color:#26364e}
-                    .issued{position:absolute;left:16.4%;top:74.05%;width:20.1%;height:2.2%;display:flex;align-items:center;white-space:nowrap;font:700 7pt "Open Sans",sans-serif;letter-spacing:.4pt;color:#26364e}
-                    @media screen{body{background:#ddd}.sheet{margin:20px auto;box-shadow:0 2px 18px #888}}
-                  </style></head><body><main class="sheet"><img src="${template}"><div class="name">${safe(displayName)}</div><div class="program">${safe(program)}</div><div class="start">${safe(certificateStartDate)}</div><div class="end">${safe(certificateEndDate)}</div><div class="intern">${safe(certificateInternId)}</div><div class="issued">${safe(certificateIssueDate)}</div></main><script>window.onload=()=>{document.fonts.ready.then(()=>window.print())};<\/script></body></html>`);
-                  printWindow.document.close();
-                }} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E]">
-                  <Download size={18} /> Preview / Save as PDF
-                </button>
-                <a href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(`${program} Internship Certificate`)}&organizationName=ARSFAMTECH&certId=${encodeURIComponent(certificate?.certificate_id || intern.intern_id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] transition hover:bg-[#F0F5EF]">Add to LinkedIn</a>
-              </div>
-              <div className="mt-8 border-t border-slate-200 pt-7">
-                <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Your voice matters</p><h4 className="mt-1 text-xl font-extrabold text-slate-900">Share Your Journey with ARSFAMTECH</h4><p className="mt-2 text-sm leading-6 text-slate-500">Tell us about your internship experience, what you learned, and what could be improved.</p></div>
-                <form onSubmit={submitExperience} className="space-y-4">
-                  <label className="block text-sm font-semibold text-slate-700">Your experience<textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="Write about your learning experience..." className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10" required /></label>
-                  <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#355E3B]" /><span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and message publicly after approval. If unchecked, my message will only be visible to the administration team.</span></label>
-                  {experienceRecord?.status && <p className="text-xs text-slate-500">Current review status: <strong>{statusLabel(experienceRecord.status)}</strong></p>}
-                  {experienceNotice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
-                  {experienceError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
-                  <div className="flex flex-wrap gap-3"><button type="submit" disabled={experienceBusy} className="inline-flex min-h-11 items-center justify-center bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-60">{experienceBusy ? 'Please wait...' : experienceRecord ? 'Update My Message' : 'Submit My Message'}</button>{experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-11 items-center justify-center border border-rose-300 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">Delete My Message</button>}</div>
-                </form>
-              </div>
-            </>
-          ) : (
-            <>
+                <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <iframe title="ARSFAMTECH Internship Completion Certificate PDF preview" src={issuedCertificatePdfUrl} className="block h-[720px] w-full bg-white" />
+                </div>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <button type="button" onClick={() => void downloadDocument(issuedCertificatePdfUrl, `ARSFAMTECH-Certificate-${intern.intern_id}.pdf`)} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E]"><Download size={18} /> Download Certificate</button>
+                  <a href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(`${program} Internship Certificate`)}&organizationName=ARSFAMTECH&certId=${encodeURIComponent(certificate?.certificate_id || intern.intern_id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] transition hover:bg-[#F0F5EF]">Add to LinkedIn</a>
+                </div>
+              </>
+            ) : (
               <div className="mx-auto max-w-[720px] overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50">
-                <div className="flex aspect-[297/210] flex-col items-center justify-center bg-white p-6 text-center">
+                <div className="flex min-h-[320px] flex-col items-center justify-center bg-white p-6 text-center">
                   <Award className="text-[#64816A]" size={42} />
-                  <p className="mt-5 text-sm font-extrabold tracking-[0.14em] text-slate-700">COMPLETE JOURNEY FOR CERTIFICATION</p>
-                  <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">Your certificate unlocks automatically after your payment is approved by the ARSFAMTECH admin team.</p>
+                  <p className="mt-5 text-sm font-extrabold tracking-[0.14em] text-slate-700">CERTIFICATE NOT AVAILABLE YET</p>
+                  <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">Your issued certificate PDF will appear here when its file path is saved in your application record.</p>
                 </div>
               </div>
-              <p className="mt-4 text-sm text-slate-500">Certificate status: {paymentApproved ? 'Ready to claim' : statusLabel(certificate?.status || 'not_issued')}</p>
-            </>
-          )}
+            )}
+            <div className="mt-8 border-t border-slate-200 pt-7">
+              <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Your voice matters</p><h4 className="mt-1 text-xl font-extrabold text-slate-900">Share Your Journey with ARSFAMTECH</h4><p className="mt-2 text-sm leading-6 text-slate-500">Tell us about your internship experience, what you learned, and what could be improved.</p></div>
+              <form onSubmit={submitExperience} className="space-y-4">
+                <label className="block text-sm font-semibold text-slate-700">Your experience<textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="Write about your learning experience..." className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10" required /></label>
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#355E3B]" /><span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and message publicly after approval. If unchecked, my message will only be visible to the administration team.</span></label>
+                {experienceRecord?.status && <p className="text-xs text-slate-500">Current review status: <strong>{statusLabel(experienceRecord.status)}</strong></p>}
+                {experienceNotice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
+                {experienceError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
+                <div className="flex flex-wrap gap-3"><button type="submit" disabled={experienceBusy} className="inline-flex min-h-11 items-center justify-center bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-60">{experienceBusy ? 'Please wait...' : experienceRecord ? 'Update My Message' : 'Submit My Message'}</button>{experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-11 items-center justify-center border border-rose-300 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">Delete My Message</button>}</div>
+              </form>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
     );
   };
 
