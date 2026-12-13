@@ -724,13 +724,16 @@ export default function InternDashboard({
     }
   };
 
-  const displayName =
-    application?.full_name || intern.full_name || 'Intern';
+  const displayName = application?.full_name || intern.full_name || 'Not available';
 
-  const program = application?.program || 'Internship Program';
-  // Keep the certificate typography consistent with the supplied Canva PDF.
-  const certificateNameFontSize = Math.max(2.3, 4.5 - Math.max(0, displayName.length - 18) * 0.055);
-  const certificateProgramFontSize = Math.max(0.68, 1.48 - Math.max(0, program.length - 18) * 0.027);
+  const program = application?.program || 'Not available';
+  const certificateInternId = intern.intern_id || 'Not available';
+  const certificateStartDate = formatDate(application?.internship_start_date);
+  const certificateEndDate = formatDate(application?.internship_end_date);
+  const certificateIssueDate = formatDate(certificate?.issue_date || payment?.reviewed_at);
+  // Keep long values inside their original placeholder boxes without moving static artwork.
+  const certificateNameFontSize = Math.max(2.0, 4.5 - Math.max(0, displayName.length - 18) * 0.055);
+  const certificateProgramFontSize = Math.max(0.34, 1.22 - Math.max(0, program.length - 16) * 0.025);
 
   const offerUrl = application?.offer_letter_path;
   const certificateUrl = certificate?.pdf_url;
@@ -1869,15 +1872,18 @@ export default function InternDashboard({
                 <div><h4 className="font-bold text-slate-900">Your certificate is ready to claim.</h4><p className="text-sm text-slate-500">Preview generated from the ARSFAMTECH certificate design. Use Save as PDF to keep your copy.</p></div>
               </div>
               <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                <div id="arsfamtech-certificate-preview" className="relative aspect-[297/210] w-full bg-white [container-type:inline-size]">
+                <div id="arsfamtech-certificate-preview" className="relative aspect-[842.25/595.5] w-full bg-white [container-type:inline-size]">
                   <style>{`@font-face{font-family:'The Seasons';src:url('/fonts/arsfamtech-the-seasons.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:'Poppins';src:url('/fonts/arsfamtech-poppins-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}@font-face{font-family:'Open Sans';src:url('/fonts/arsfamtech-open-sans-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}`}</style>
-                  <img src="/arsfamtech-certificate-template.png" alt="ARSFAMTECH certificate template" className="absolute inset-0 h-full w-full object-fill" />
-                  <div className="absolute left-[35.4%] top-[39.3%] flex h-[7%] w-[29.2%] items-center justify-center whitespace-nowrap px-1 text-center text-[#26364e]" style={{ fontFamily: '\'The Seasons\', serif', fontSize: `${certificateNameFontSize}cqw`, lineHeight: 1 }}>{displayName}</div>
-                  <div className="absolute left-[48.2%] top-[49.55%] flex h-[3.1%] w-[12%] items-center whitespace-nowrap text-left font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: `${certificateProgramFontSize}cqw`, lineHeight: 1 }}>{program}</div>
-                  <div className="absolute left-[20.5%] top-[52.65%] flex h-[3.1%] w-[21.5%] items-center whitespace-nowrap font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.15cqw', lineHeight: 1 }}>{formatDate(application?.internship_start_date as string)}</div>
-                  <div className="absolute left-[44.1%] top-[52.65%] flex h-[3.1%] w-[21%] items-center whitespace-nowrap font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.15cqw', lineHeight: 1 }}>{formatDate(application?.internship_end_date as string)}</div>
-                  <div className="absolute left-[16.4%] top-[68.75%] flex h-[2.2%] w-[26%] items-center whitespace-nowrap font-bold tracking-[0.12em] text-[#26364e]" style={{ fontFamily: '\'Open Sans\', sans-serif', fontSize: '1.18cqw', lineHeight: 1 }}>INTERN ID: {intern.intern_id}</div>
-                  <div className="absolute left-[16.4%] top-[74.2%] flex h-[2.2%] w-[27%] items-center whitespace-nowrap font-bold tracking-[0.08em] text-[#26364e]" style={{ fontFamily: '\'Open Sans\', sans-serif', fontSize: '1.12cqw', lineHeight: 1 }}>{formatDate(certificate?.issue_date || payment?.reviewed_at)}</div>
+                  <img src="/arsfamtech-certificate-template.png" alt="ARSFAMTECH original certificate template" className="absolute inset-0 h-full w-full object-fill" />
+                  {/* Dynamic values only: all static certificate wording remains in the original PDF artwork. */}
+                  <div className="absolute left-[35.43%] top-[39.36%] flex h-[6.6%] w-[29.15%] items-center justify-center whitespace-nowrap px-1 text-center text-[#26364e]" style={{ fontFamily: '\'The Seasons\', serif', fontSize: `${certificateNameFontSize}cqw`, lineHeight: 1 }}>{displayName}</div>
+                  <div className="absolute left-[48.22%] top-[49.63%] flex h-[3.1%] w-[10.16%] items-center whitespace-nowrap text-left font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: `${certificateProgramFontSize}cqw`, lineHeight: 1 }}>{program}</div>
+                  <div className="absolute left-[20.5%] top-[52.65%] flex h-[3.1%] w-[21.17%] items-center whitespace-nowrap font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.05cqw', lineHeight: 1 }}>{certificateStartDate}</div>
+                  <div className="absolute left-[44.05%] top-[52.65%] flex h-[3.1%] w-[20.4%] items-center whitespace-nowrap font-bold text-[#26364e]" style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.05cqw', lineHeight: 1 }}>{certificateEndDate}</div>
+                  {/* The INTERN ID label is already printed in the background; add only its value. */}
+                  <div className="absolute left-[26.4%] top-[68.9%] flex h-[2.2%] w-[9.7%] items-center whitespace-nowrap font-bold tracking-[0.08em] text-[#26364e]" style={{ fontFamily: '\'Open Sans\', sans-serif', fontSize: '0.92cqw', lineHeight: 1 }}>{certificateInternId}</div>
+                  {/* ISSUE DATE: is also part of the original artwork; this is only its value. */}
+                  <div className="absolute left-[16.4%] top-[74.05%] flex h-[2.2%] w-[20.1%] items-center whitespace-nowrap font-bold tracking-[0.06em] text-[#26364e]" style={{ fontFamily: '\'Open Sans\', sans-serif', fontSize: '0.92cqw', lineHeight: 1 }}>{certificateIssueDate}</div>
                 </div>
               </div>
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1891,7 +1897,21 @@ export default function InternDashboard({
                   if (!printWindow) return;
                   const template = `${window.location.origin}/arsfamtech-certificate-template.png`;
                   const safe = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] as string));
-                  printWindow.document.write(`<!doctype html><html><head><title>ARSFAMTECH Certificate - ${safe(displayName)}</title><style>@font-face{font-family:"The Seasons";src:url("${window.location.origin}/fonts/arsfamtech-the-seasons.ttf") format("truetype");font-weight:400}@font-face{font-family:Poppins;src:url("${window.location.origin}/fonts/arsfamtech-poppins-bold.ttf") format("truetype");font-weight:700}@font-face{font-family:"Open Sans";src:url("${window.location.origin}/fonts/arsfamtech-open-sans-bold.ttf") format("truetype");font-weight:700}@page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Poppins,sans-serif}.sheet{width:297mm;height:210mm;position:relative;overflow:hidden}.sheet img{position:absolute;inset:0;width:100%;height:100%}.name{position:absolute;left:35.4%;top:39.3%;width:29.2%;height:7%;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:"The Seasons",serif;font-size:${Math.max(17, 34 - Math.max(0, displayName.length - 18) * 0.4)}pt;line-height:1;color:#26364e}.program{position:absolute;left:48.2%;top:49.55%;width:12%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 ${Math.max(5.5, 11.1 - Math.max(0, program.length - 18) * 0.2)}pt Poppins,sans-serif;line-height:1;color:#26364e}.start{position:absolute;left:20.5%;top:52.65%;width:21.5%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 9pt Poppins,sans-serif;line-height:1;color:#26364e}.end{position:absolute;left:44.1%;top:52.65%;width:21%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 9pt Poppins,sans-serif;line-height:1;color:#26364e}.intern{position:absolute;left:16.4%;top:68.75%;width:26%;height:2.2%;display:flex;align-items:center;white-space:nowrap;font:700 9pt "Open Sans",sans-serif;letter-spacing:1pt;color:#26364e}.issued{position:absolute;left:16.4%;top:74.2%;width:27%;height:2.2%;display:flex;align-items:center;white-space:nowrap;font:700 8.5pt "Open Sans",sans-serif;letter-spacing:.6pt;color:#26364e}@media screen{body{background:#ddd}.sheet{margin:20px auto;box-shadow:0 2px 18px #888}}</style></head><body><main class="sheet"><img src="${template}"><div class="name">${safe(displayName)}</div><div class="program">${safe(program)}</div><div class="start">${safe(formatDate(application?.internship_start_date as string))}</div><div class="end">${safe(formatDate(application?.internship_end_date as string))}</div><div class="intern">INTERN ID: ${safe(intern.intern_id)}</div><div class="issued">${safe(formatDate(certificate?.issue_date || payment?.reviewed_at))}</div></main><script>window.onload=()=>window.print()<\/script></body></html>`);
+                  const nameSize = Math.max(17, 34 - Math.max(0, displayName.length - 18) * 0.4);
+                  const programSize = Math.max(4, 11 - Math.max(0, program.length - 16) * 0.22);
+                  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>ARSFAMTECH Certificate - ${safe(displayName)}</title><style>
+                    @font-face{font-family:"The Seasons";src:url("${window.location.origin}/fonts/arsfamtech-the-seasons.ttf") format("truetype");font-weight:400}
+                    @font-face{font-family:Poppins;src:url("${window.location.origin}/fonts/arsfamtech-poppins-bold.ttf") format("truetype");font-weight:700}
+                    @font-face{font-family:"Open Sans";src:url("${window.location.origin}/fonts/arsfamtech-open-sans-bold.ttf") format("truetype");font-weight:700}
+                    @page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;width:297mm;height:210mm}.sheet{width:297mm;height:210mm;position:relative;overflow:hidden}.sheet img{position:absolute;inset:0;width:100%;height:100%}
+                    .name{position:absolute;left:35.43%;top:39.36%;width:29.15%;height:6.6%;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:"The Seasons",serif;font-size:${nameSize}pt;line-height:1;color:#26364e}
+                    .program{position:absolute;left:48.22%;top:49.63%;width:10.16%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 ${programSize}pt Poppins,sans-serif;line-height:1;color:#26364e}
+                    .start{position:absolute;left:20.5%;top:52.65%;width:21.17%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 8pt Poppins,sans-serif;line-height:1;color:#26364e}
+                    .end{position:absolute;left:44.05%;top:52.65%;width:20.4%;height:3.1%;display:flex;align-items:center;white-space:nowrap;font:700 8pt Poppins,sans-serif;line-height:1;color:#26364e}
+                    .intern{position:absolute;left:26.4%;top:68.9%;width:9.7%;height:2.2%;display:flex;align-items:center;white-space:nowrap;font:700 7pt "Open Sans",sans-serif;letter-spacing:.5pt;color:#26364e}
+                    .issued{position:absolute;left:16.4%;top:74.05%;width:20.1%;height:2.2%;display:flex;align-items:center;white-space:nowrap;font:700 7pt "Open Sans",sans-serif;letter-spacing:.4pt;color:#26364e}
+                    @media screen{body{background:#ddd}.sheet{margin:20px auto;box-shadow:0 2px 18px #888}}
+                  </style></head><body><main class="sheet"><img src="${template}"><div class="name">${safe(displayName)}</div><div class="program">${safe(program)}</div><div class="start">${safe(certificateStartDate)}</div><div class="end">${safe(certificateEndDate)}</div><div class="intern">${safe(certificateInternId)}</div><div class="issued">${safe(certificateIssueDate)}</div></main><script>window.onload=()=>{document.fonts.ready.then(()=>window.print())};<\/script></body></html>`);
                   printWindow.document.close();
                 }} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E]">
                   <Download size={18} /> Preview / Save as PDF
