@@ -191,10 +191,25 @@ interface InternDashboardProps {
 
 const GREEN = '#355E3B';
 
+const parseLocalDate = (value: string) => {
+  // Date-only values from Supabase are calendar dates, not UTC timestamps.
+  // Parse them locally to prevent a one-day timezone shift.
+  const dateOnly = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    return new Date(
+      Number(dateOnly[1]),
+      Number(dateOnly[2]) - 1,
+      Number(dateOnly[3])
+    );
+  }
+
+  return new Date(value);
+};
+
 const formatDate = (value?: string | null) => {
   if (!value) return 'Not available';
 
-  const date = new Date(value);
+  const date = parseLocalDate(value);
   if (Number.isNaN(date.getTime())) return 'Not available';
 
   return date.toLocaleDateString('en-GB', {
@@ -699,7 +714,7 @@ export default function InternDashboard({
       setAttempts(loadedAttempts);
       // Restore the pass state from the server record if the intern opens the portal on another device.
       const passedAttemptIndex = loadedAttempts.findIndex((item) =>
-        Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+        Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50
       );
       if (passedAttemptIndex >= 0 && !mcqResultStateIsPassed()) {
         const passedAttempt = loadedAttempts[passedAttemptIndex];
@@ -810,22 +825,29 @@ export default function InternDashboard({
       };
     }
 
-    const start = new Date(`${startDate}T00:00:00`);
-    const end = new Date(`${endDate}T23:59:59`);
+    const start = parseLocalDate(startDate);
+    const end = parseLocalDate(endDate);
     const now = new Date();
+
+    // Compare calendar dates, not elapsed hours. This avoids counting 15 days
+    // when the inclusive internship period is exactly 14 calendar days.
+    const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const DAY_MS = 86400000;
 
     const totalDays = Math.max(
       1,
-      Math.ceil((end.getTime() - start.getTime()) / 86400000) + 1
+      Math.round((endDay.getTime() - startDay.getTime()) / DAY_MS) + 1
     );
 
     const day = Math.min(
       totalDays,
-      Math.max(1, Math.floor((now.getTime() - start.getTime()) / 86400000) + 1)
+      Math.max(1, Math.round((today.getTime() - startDay.getTime()) / DAY_MS) + 1)
     );
 
-    const started = now >= start;
-    const ended = now > end;
+    const started = today >= startDay;
+    const ended = today > endDay;
 
     return {
       day: started ? (ended ? totalDays : day) : 0,
@@ -871,7 +893,7 @@ export default function InternDashboard({
   // Interns can access the overview and exactly one active workflow stage.
   // Stage changes are based on saved admin approvals, not on navigation clicks.
   const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
-    Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+    Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50
   );
   const projectApprovedForAccess = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
   const paymentApprovedForAccess = (payment?.status || '').toLowerCase() === 'approved';
@@ -1348,14 +1370,14 @@ export default function InternDashboard({
 
   const startMcqTest = async () => {
     const alreadyPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
-      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50
     );
     if (alreadyPassed) {
       setMcqMessage('You have already passed this assessment. Your Final Project is unlocked, so another MCQ attempt is not available.');
       return;
     }
-    if (attempts.length >= 2 && !mcqAttemptId && !mcqQuestions.length) {
-      setMcqMessage('You have used both allowed attempts for this assessment.');
+    if (attempts.length >= 3 && !mcqAttemptId && !mcqQuestions.length) {
+      setMcqMessage('You have used all 3 allowed attempts for this assessment.');
       return;
     }
     setMcqBusy(true);
@@ -1375,7 +1397,7 @@ export default function InternDashboard({
       setMcqAnswers({});
       setCurrentQuestionIndex(0);
       if (typeof data.attempt_number === 'number') {
-        setMcqMessage(`Attempt ${data.attempt_number} of ${data.max_attempts || 2} is ready. Best of luck!`);
+        setMcqMessage(`Attempt ${data.attempt_number} of ${data.max_attempts || 3} is ready. Best of luck!`);
       }
     } catch (error: any) {
       console.error('MCQ start error:', error);
@@ -1403,7 +1425,7 @@ export default function InternDashboard({
       const score = Number(data.score ?? 0);
       const total = Number(data.total_questions ?? mcqQuestions.length);
       const percentage = Number(data.percentage ?? (total ? (score / total) * 100 : 0));
-      const passed = percentage >= 80;
+      const passed = percentage >= 50;
       const reviewRoot = data.review ?? data.result_review ?? data.results ?? [];
       const reviewRows = Array.isArray(reviewRoot)
         ? reviewRoot
@@ -1478,7 +1500,7 @@ export default function InternDashboard({
     const questionOptions = question
       ? (Array.isArray(question.options) ? question.options : Object.values(question.options || {}))
       : [];
-    const resultPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
+    const resultPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50);
 
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5">
@@ -1615,8 +1637,8 @@ export default function InternDashboard({
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Your score has been saved, but the assessment service did not return the answer-by-answer review. Please ask the ARSFAMTECH team to enable the review payload in the MCQ submit function.</div>
               )}
             </div>
-            {attempts.length < 2 && !resultPassed && (
-              <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start remaining attempt'} <RefreshCw size={16} /></button>
+            {attempts.length < 3 && !resultPassed && (
+              <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start next attempt'} <RefreshCw size={16} /></button>
             )}
           </div>
         ) : (
@@ -1628,9 +1650,9 @@ export default function InternDashboard({
               <p className="mt-2 text-sm leading-6 text-slate-500">You will answer {mcqQuestions.length || 20} field-related questions, one at a time. No long scrolling is needed. You can move back to change an answer before submitting.</p>
               <div className="mt-5 grid grid-cols-2 gap-3 text-left">
                 <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Questions</p><p className="mt-1 font-bold text-slate-900">20</p></div>
-                <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Attempts allowed</p><p className="mt-1 font-bold text-slate-900">2</p></div>
+                <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Attempts allowed</p><p className="mt-1 font-bold text-slate-900">3</p></div>
               </div>
-              <button type="button" onClick={startMcqTest} disabled={mcqBusy || attempts.length >= 2} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Preparing your test...' : attempts.length >= 2 ? 'All attempts used' : 'Start MCQ Assessment'} <ChevronRight size={17} /></button>
+              <button type="button" onClick={startMcqTest} disabled={mcqBusy || attempts.length >= 3} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Preparing your test...' : attempts.length >= 3 ? 'All 3 attempts used' : 'Start MCQ Assessment'} <ChevronRight size={17} /></button>
               <p className="mt-3 text-xs text-slate-400">Your answers are submitted securely for evaluation.</p>
             </div>
           </div>
@@ -1670,7 +1692,7 @@ export default function InternDashboard({
 
   const renderProject = () => {
     const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) =>
-      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80
+      Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50
     );
     const projectApproved = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
@@ -1688,7 +1710,7 @@ export default function InternDashboard({
       <div className="mx-auto max-w-3xl rounded-3xl border border-[#DCE8DC] bg-white p-6 shadow-sm sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><ShieldCheck size={28} /></div>
         <h2 className="mt-4 text-center text-xl font-extrabold text-slate-900">Final Project is locked</h2>
-        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Complete your MCQ assessment and achieve at least 80%. Your assigned Final Project will unlock after you pass.</p>
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm leading-6 text-slate-600">Complete your MCQ assessment and achieve at least 50%. Your assigned Final Project will unlock after you pass.</p>
         <div className="mt-5 text-center"><button type="button" onClick={() => selectTab('mcq')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#274A2E]">Go to MCQ Assessment <ChevronRight size={17} /></button></div>
       </div>
     );
@@ -1862,7 +1884,7 @@ export default function InternDashboard({
   };
 
   const JourneyProgressCard = () => {
-    const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 80);
+    const assessmentPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50);
     const projectApproved = ['approved', 'completed'].includes((project?.status || '').toLowerCase());
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
     const certificateClaimPage = activeTab === 'certificate' && paymentApproved;
