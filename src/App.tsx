@@ -659,43 +659,51 @@ function Apply() {
   ];
 
   return (
-    <section id="apply" className="bg-transparent px-5 py-20 md:py-24">
+    <section id="apply" className="bg-[#F4F7F3] px-5 py-20 md:py-24">
       <div className="mx-auto max-w-4xl">
 
-        <div className="mx-auto mb-9 max-w-2xl text-center">
-          <span className="inline-flex border border-white/30 bg-white/15 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-white">
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <span className="inline-flex border border-[#355E3B]/20 bg-white px-4 py-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#355E3B]">
             Your next step starts here
           </span>
 
-          <h2 className="mt-4 font-display text-3xl font-extrabold text-white md:text-5xl">
-            Apply for an Internship
+          <h2 className="mt-4 font-display text-3xl font-extrabold text-[#24452A] md:text-5xl">
+            Start Your Internship Journey
           </h2>
 
-          <p className="mt-4 text-sm leading-7 text-white/85 md:text-base">
-            Take the first step towards practical experience. Complete your application accurately. Our team will review your details and contact shortlisted applicants.
+          <p className="mt-4 text-sm leading-7 text-[#526456] md:text-base">
+            Build practical skills, gain hands-on experience, and take a confident step towards your professional future. Complete the application below with accurate information. Our team will review your submission and contact selected applicants by email.
           </p>
         </div>
 
-        <div className="overflow-hidden border border-white/80 bg-white shadow-[0_24px_80px_rgba(24,59,34,0.14)]">
+        <div className="overflow-hidden border border-[#DCE6DC] bg-white shadow-[0_24px_80px_rgba(24,59,34,0.12)]">
 
-          <div className="bg-gradient-to-r from-[#24452A] via-[#355E3B] to-[#527653] px-6 py-7 text-white md:px-9">
-
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-white/75">
-              ARSFAMTECH
+          <div className="border-b border-[#DCE6DC] bg-white px-6 py-8 text-[#24452A] md:px-9">
+            <p className="text-xs font-extrabold uppercase tracking-[.22em] text-[#527653]">
+              ARSFAMTECH · LEARN. BUILD. INNOVATE.
             </p>
 
-            <h3 className="mt-2 font-display text-xl font-extrabold md:text-2xl">
+            <h3 className="mt-3 font-display text-2xl font-extrabold text-[#24452A] md:text-3xl">
               Internship Program 2027
             </h3>
 
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/85">
-              Gain practical experience, develop in-demand technical skills, work on guided projects and build your professional portfolio through a remote internship.
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-[#526456] md:text-base">
+              Take your first step towards professional growth with ARSFAMTECH. Gain hands-on experience, strengthen your technical skills, and work on guided projects while building a portfolio that showcases your abilities.
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="border border-white/25 bg-white/15 px-3 py-1">2 Weeks</span>
-              <span className="border border-white/25 bg-white/15 px-3 py-1">Remote</span>
-              <span className="border border-white/25 bg-white/15 px-3 py-1">Practical Learning</span>
+            <div className="mt-5 grid grid-cols-1 gap-3 text-sm font-semibold sm:grid-cols-3">
+              <div className="flex items-center gap-3 border border-[#E1EAE1] bg-[#F5F8F5] px-4 py-3">
+                <Clock size={18} className="shrink-0 text-[#355E3B]" />
+                <span><strong className="block text-[#24452A]">2 Weeks</strong><span className="text-xs font-medium text-[#68796B]">Program duration</span></span>
+              </div>
+              <div className="flex items-center gap-3 border border-[#E1EAE1] bg-[#F5F8F5] px-4 py-3">
+                <BadgeCheck size={18} className="shrink-0 text-[#355E3B]" />
+                <span><strong className="block text-[#24452A]">100% Remote</strong><span className="text-xs font-medium text-[#68796B]">Work mode</span></span>
+              </div>
+              <div className="flex items-center gap-3 border border-[#E1EAE1] bg-[#F5F8F5] px-4 py-3">
+                <Award size={18} className="shrink-0 text-[#355E3B]" />
+                <span><strong className="block text-[#24452A]">Unpaid</strong><span className="text-xs font-medium text-[#68796B]">Internship type</span></span>
+              </div>
             </div>
 
             <div className="mt-6 flex items-center gap-2">
@@ -725,12 +733,12 @@ function Apply() {
 
             {step === 0 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                <h4 className="font-display text-xl font-extrabold text-[#24452A] md:text-2xl">
                   Welcome to ARSFAMTECH!
                 </h4>
 
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Start your professional journey with practical learning and guided technical projects.
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#607064]">
+                  Build Skills. Gain Experience. Shape Your Future. This two-week remote internship is designed to help you learn through guided assignments, practical projects, and focused technical development.
                 </p>
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -747,15 +755,15 @@ function Apply() {
                   </div>
 
                   <div className="bg-[#F4F8F4] p-4">
-                    <p className="text-xs font-extrabold uppercase text-[#355E3B]">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#355E3B]">
                       What You Will Gain
                     </p>
-                    <p className="mt-2 text-sm leading-6 text-slate-700">
-                      Practical project experience<br />
-                      Technical skill development<br />
-                      Portfolio development<br />
-                      Professional collaboration
-                    </p>
+                    <ul className="mt-3 space-y-2 text-sm leading-6 text-[#526456]">
+                      <li>✓ Hands-on practical project experience</li>
+                      <li>✓ Development of relevant technical skills</li>
+                      <li>✓ A stronger professional portfolio</li>
+                      <li>✓ Experience in professional collaboration</li>
+                    </ul>
                   </div>
 
                   <div className="bg-[#F4F8F4] p-4 sm:col-span-2">
@@ -763,19 +771,22 @@ function Apply() {
                       Completion & Recognition
                     </p>
                     <p className="mt-2 text-sm leading-6 text-slate-700">
-                      Successfully completing the internship and fulfilling program requirements makes you eligible for an official Internship Completion Certificate. A Letter of Recommendation and Top Performer recognition may also be awarded according to performance and eligibility.
+                      Interns who successfully complete the program and meet all requirements will be eligible for an official Internship Completion Certificate. A Letter of Recommendation and Top Performer recognition may also be awarded based on performance and eligibility.
                     </p>
                   </div>
                 </div>
 
-                <p className="mt-5 text-sm font-semibold text-[#355E3B]">
-                  Please provide accurate information. Our team will review applications and contact selected candidates.
-                </p>
+                <div className="mt-5 border-l-4 border-[#355E3B] bg-[#F3F7F3] px-4 py-3">
+                  <p className="text-sm leading-6 text-[#355E3B]">
+                    <strong>Before You Apply</strong><br />
+                    Please ensure that all information is accurate and complete. Our team will review applications and contact selected applicants via email regarding the next steps.
+                  </p>
+                </div>
 
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
 
                   <label className={labelClass}>
-                    Full Name (As per Certificate) *
+                    Full Name (As It Should Appear on Your Certificate) *
                     <input
                       className={field}
                       value={data.fullName}
@@ -842,7 +853,7 @@ function Apply() {
 
             {step === 1 && (
               <div>
-                <h4 className="font-display text-xl font-extrabold text-[#183B22]">
+                <h4 className="font-display text-xl font-extrabold text-[#24452A]">
                   Education Details
                 </h4>
 
@@ -1119,7 +1130,37 @@ function Apply() {
           </form>
         </div>
       </div>
-      {successInternId && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="application-success-title"><div className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div><h3 id="application-success-title" className="mt-4 text-xl font-extrabold text-[#24452A]">Application Submitted Successfully!</h3><p className="mt-2 text-sm leading-6 text-slate-600">Thank you for applying to ARSFAMTECH. Keep your Intern ID safe. If selected, your Offer Letter and further instructions will be sent to your registered email.</p><div className="mt-5 rounded-xl border border-[#DCE8DC] bg-[#F4F8F4] p-4"><p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">Your Intern ID</p><p className="mt-2 break-all text-lg font-black text-[#24452A]">{successInternId}</p></div><button type="button" onClick={() => setSuccessInternId(null)} className="mt-6 w-full rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white hover:bg-[#24452A]">Close</button></div></div>}
+      {successInternId && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-[#14251A]/65 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="application-success-title"
+        >
+          <div className="w-full max-w-md border border-[#DCE6DC] bg-white p-7 text-center shadow-2xl sm:p-9">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center border border-[#DCE6DC] bg-[#F2F7F2] text-[#355E3B]">
+              <BadgeCheck size={34} strokeWidth={1.8} />
+            </div>
+            <h3 id="application-success-title" className="mt-5 font-display text-2xl font-extrabold text-[#355E3B]">
+              Application Submitted!
+            </h3>
+            <p className="mt-3 text-sm leading-7 text-[#526456]">
+              Thank you for choosing ARSFAMTECH. Your application has been received successfully. Our team will contact you via email regarding the next steps.
+            </p>
+            <div className="mt-6 border-t border-[#E2EAE2] pt-5">
+              <p className="font-display text-base font-extrabold tracking-wide text-[#355E3B]">ARSFAMTECH</p>
+              <p className="mt-1 text-[10px] font-bold tracking-[.24em] text-[#718473]">LEARN. BUILD. INNOVATE.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuccessInternId(null)}
+              className="mt-6 w-full border border-[#355E3B] bg-[#355E3B] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#24452A]"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -1564,7 +1605,7 @@ export default function App() {
   });
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
-  const [restoringInternSession, setRestoringInternSession] = useState(true);
+  const [, setRestoringInternSession] = useState(true);
 
   // Keep portal navigation in sync with the browser URL and back/forward buttons.
   useEffect(() => {
@@ -1724,17 +1765,8 @@ if (
     );
   }
 
-  if (restoringInternSession) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F7F4]">
-        <div className="text-center">
-          <div className="mx-auto h-11 w-11 animate-spin rounded-full border-4 border-[#DCE8DC] border-t-[#355E3B]" />
-          <p className="mt-4 text-sm font-medium text-slate-600">Restoring your secure portal session...</p>
-        </div>
-      </div>
-    );
-  }
-
+  // Public pages render immediately; session restoration runs in the background.
+  // This avoids showing a portal-session message to visitors opening the website.
   // PUBLIC WEBSITE
   return (
     <>
