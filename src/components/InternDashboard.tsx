@@ -140,6 +140,8 @@ type McqAttempt = {
   score: number | null;
   total_questions: number | null;
   submitted_at: string | null;
+  attempt_number?: number | null;
+  status?: string | null;
 };
 
 type McqQuestion = {
@@ -506,6 +508,7 @@ export default function InternDashboard({
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
   const [mcqBusy, setMcqBusy] = useState(false);
   const [mcqMessage, setMcqMessage] = useState('');
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const mcqResultStorageKey = `arsfamtech:intern:mcq-result:${intern.application_id}`;
   const [mcqResult, setMcqResult] = useState<McqResult | null>(() => {
@@ -1376,10 +1379,6 @@ export default function InternDashboard({
       setMcqMessage('You have already passed this assessment. Your Final Project is unlocked, so another MCQ attempt is not available.');
       return;
     }
-    if (attempts.length >= 3 && !mcqAttemptId && !mcqQuestions.length) {
-      setMcqMessage('You have used all 3 allowed attempts for this assessment.');
-      return;
-    }
     setMcqBusy(true);
     setMcqMessage('');
     try {
@@ -1397,7 +1396,7 @@ export default function InternDashboard({
       setMcqAnswers({});
       setCurrentQuestionIndex(0);
       if (typeof data.attempt_number === 'number') {
-        setMcqMessage(`Attempt ${data.attempt_number} of ${data.max_attempts || 3} is ready. Best of luck!`);
+        setMcqMessage(`Attempt ${data.attempt_number} is ready. Best of luck!`);
       }
     } catch (error: any) {
       console.error('MCQ start error:', error);
@@ -1501,6 +1500,9 @@ export default function InternDashboard({
       ? (Array.isArray(question.options) ? question.options : Object.values(question.options || {}))
       : [];
     const resultPassed = Boolean(mcqResult?.passed) || attempts.some((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50);
+    const passedAttempts = attempts.filter((item) => Number(item.total_questions || 0) > 0 && Number(item.score || 0) * 100 >= Number(item.total_questions || 0) * 50).length;
+    const failedAttempts = attempts.length - passedAttempts;
+    const orderedAttempts = [...attempts].sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime());
 
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5">
@@ -1510,11 +1512,48 @@ export default function InternDashboard({
           description="One question at a time. Your progress is saved while you complete this assessment."
         />
 
+        <section className="rounded-2xl border border-[#DCE8DC] bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="text-sm font-extrabold text-slate-900">Your assessment record</h3><p className="mt-1 text-xs text-slate-500">All previous submitted attempts are saved here.</p></div>
+            <span className="rounded-full bg-[#EDF4EC] px-3 py-1.5 text-xs font-bold text-[#355E3B]">{attempts.length} total attempts</span>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] text-slate-500">Given</p><p className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">{attempts.length}</p></div>
+            <div className="rounded-xl bg-emerald-50 p-3"><p className="text-[11px] text-emerald-700">Passed</p><p className="mt-1 text-xl font-extrabold tabular-nums text-emerald-800">{passedAttempts}</p></div>
+            <div className="rounded-xl bg-rose-50 p-3"><p className="text-[11px] text-rose-700">Not passed</p><p className="mt-1 text-xl font-extrabold tabular-nums text-rose-800">{failedAttempts}</p></div>
+          </div>
+          {orderedAttempts.length > 0 && <div className="mt-4 overflow-hidden rounded-xl border border-slate-100">
+            <div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500"><span>Attempt history</span><span>Score</span><span>Result</span></div>
+            {orderedAttempts.map((item, index) => {
+              const total = Number(item.total_questions || 0); const score = Number(item.score || 0); const passed = total > 0 && score * 100 >= total * 50;
+              return <div key={item.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-slate-100 px-3 py-3 text-xs">
+                <div><p className="font-bold text-slate-800">Attempt {item.attempt_number || (orderedAttempts.length - index)}</p><p className="mt-0.5 text-[10px] text-slate-400">{item.submitted_at ? formatDate(item.submitted_at) : 'Date unavailable'}</p></div>
+                <span className="font-extrabold tabular-nums text-slate-800">{score}/{total || 20}</span>
+                <span className={`rounded-full px-2.5 py-1 font-bold ${passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>{passed ? 'Passed' : 'Failed'}</span>
+              </div>;
+            })}
+          </div>}
+          {resultPassed && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Assessment passed. Further attempts are disabled.</p>}
+        </section>
+
         {mcqMessage && (
           <div className="rounded-xl border border-[#DCE8DC] bg-[#F2F6F1] p-3 text-sm text-[#355E3B]" role="status">
             {mcqMessage}
           </div>
         )}
+
+        {showSubmitConfirm && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="presentation">
+          <div role="dialog" aria-modal="true" aria-labelledby="mcq-submit-title" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-7">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EDF4EC] text-[#355E3B]"><FileCheck size={27} /></div>
+            <h3 id="mcq-submit-title" className="mt-4 text-center text-xl font-extrabold text-slate-900">Submit your assessment?</h3>
+            <p className="mt-2 text-center text-sm leading-6 text-slate-600">You have answered <strong>{answeredCount} of {mcqQuestions.length}</strong> questions. Once submitted, your answers will be evaluated and this attempt will be closed.</p>
+            <div className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><div className="flex justify-between"><span>Answered</span><strong>{answeredCount}/{mcqQuestions.length}</strong></div><div className="mt-2 flex justify-between"><span>Unanswered</span><strong>{Math.max(0, mcqQuestions.length - answeredCount)}</strong></div></div>
+            <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button type="button" onClick={() => setShowSubmitConfirm(false)} disabled={mcqBusy} className="min-h-11 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">Review answers</button>
+              <button type="button" onClick={() => { setShowSubmitConfirm(false); void submitMcqTest(); }} disabled={mcqBusy || answeredCount !== mcqQuestions.length} className="min-h-11 rounded-xl bg-[#355E3B] px-4 py-3 text-sm font-bold text-white hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Submitting...' : 'Yes, submit test'}</button>
+            </div>
+          </div>
+        </div>}
 
         {mcqQuestions.length > 0 && question ? (
           <div className="overflow-hidden rounded-2xl border border-[#DCE8DC] bg-white shadow-sm">
@@ -1575,7 +1614,7 @@ export default function InternDashboard({
                 ) : (
                   <button
                     type="button"
-                    onClick={submitMcqTest}
+                    onClick={() => setShowSubmitConfirm(true)}
                     disabled={mcqBusy || answeredCount !== mcqQuestions.length}
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50"
                   >{mcqBusy ? 'Submitting...' : 'Submit assessment'} <CheckCircle2 size={17} /></button>
@@ -1598,6 +1637,7 @@ export default function InternDashboard({
                   <div className="rounded-xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Your score</p><p className="mt-1 text-2xl font-extrabold text-[#355E3B]">{mcqResult.score}/{mcqResult.total}</p></div>
                   <div className="rounded-xl bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Percentage</p><p className="mt-1 text-2xl font-extrabold text-[#355E3B]">{Math.round(mcqResult.percentage)}%</p></div>
                 </div>
+                {!resultPassed && <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Preparing your next attempt...' : 'Start Reattempt'} <RefreshCw size={17} /></button>}
                 {resultPassed ? (
                   <div className="mt-5 rounded-xl border border-[#C9DDC8] bg-white p-4 text-left">
                     <p className="font-bold text-[#355E3B]">Your next milestone is unlocked: Week 2 · Final Project</p>
@@ -1637,9 +1677,6 @@ export default function InternDashboard({
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">Your score has been saved, but the assessment service did not return the answer-by-answer review. Please ask the ARSFAMTECH team to enable the review payload in the MCQ submit function.</div>
               )}
             </div>
-            {attempts.length < 3 && !resultPassed && (
-              <button type="button" onClick={startMcqTest} disabled={mcqBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-[#355E3B] bg-white px-5 py-3 text-sm font-semibold text-[#355E3B] hover:bg-[#F2F6F1] disabled:opacity-50">{mcqBusy ? 'Preparing...' : 'Start next attempt'} <RefreshCw size={16} /></button>
-            )}
           </div>
         ) : (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -1650,9 +1687,9 @@ export default function InternDashboard({
               <p className="mt-2 text-sm leading-6 text-slate-500">You will answer {mcqQuestions.length || 20} field-related questions, one at a time. No long scrolling is needed. You can move back to change an answer before submitting.</p>
               <div className="mt-5 grid grid-cols-2 gap-3 text-left">
                 <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Questions</p><p className="mt-1 font-bold text-slate-900">20</p></div>
-                <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Attempts allowed</p><p className="mt-1 font-bold text-slate-900">3</p></div>
+                <div className="rounded-xl bg-[#F2F6F1] p-3"><p className="text-xs text-slate-500">Attempts</p><p className="mt-1 font-bold text-slate-900">Unlimited until pass</p></div>
               </div>
-              <button type="button" onClick={startMcqTest} disabled={mcqBusy || attempts.length >= 3} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Preparing your test...' : attempts.length >= 3 ? 'All 3 attempts used' : 'Start MCQ Assessment'} <ChevronRight size={17} /></button>
+              <button type="button" onClick={startMcqTest} disabled={mcqBusy || resultPassed} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#274A2E] disabled:opacity-50">{mcqBusy ? 'Preparing your test...' : resultPassed ? 'Assessment already passed' : attempts.length ? 'Start Reattempt' : 'Start MCQ Assessment'} <ChevronRight size={17} /></button>
               <p className="mt-3 text-xs text-slate-400">Your answers are submitted securely for evaluation.</p>
             </div>
           </div>
