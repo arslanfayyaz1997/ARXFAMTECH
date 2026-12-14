@@ -1717,8 +1717,31 @@ export default function InternDashboard({
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || 'Your project guide could not be prepared. Please try again.');
-      setProjectGenerationMessage(data.already_generated ? 'Your project task has already been assigned. Your download is available below.' : 'Your project task has been assigned successfully. Your PDF is ready to download below.');
-      await loadDashboard(true);
+      setProjectGenerationMessage(
+        data.already_generated
+          ? 'Your project task has already been assigned. Your download is available below.'
+          : 'Your project task has been assigned successfully. Your PDF is ready to download below.'
+      );
+
+      // Refresh only the newly generated project and its download URL.
+      // A full dashboard reload here repeats unrelated application, payment,
+      // certificate, MCQ, and progress requests and makes generation feel slower.
+      const { data: guideData, error: guideError } = await supabase.functions.invoke('generate-project', {
+        body: {
+          action: 'get-url',
+          application_id: intern.application_id,
+          email: intern.email,
+          intern_id: intern.intern_id,
+        },
+      });
+
+      if (guideError) throw guideError;
+      if (!guideData?.success || !guideData?.project || !guideData?.signed_url) {
+        throw new Error(guideData?.error || 'Your project was generated, but its download link could not be prepared. Please refresh the portal.');
+      }
+
+      setProject(guideData.project as InternProject);
+      setProjectInstructionsUrl(guideData.signed_url);
     } catch (error: any) {
       console.error('Final project guide generation error:', error);
       setProjectGenerationMessage(error?.message || 'The project guide could not be prepared. Please try again in a moment.');
