@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase';
 type Application = {
   id: string; full_name: string; email: string; status: string; program: string | null;
   intern_id: string | null; offer_letter_issued_at: string | null; offer_letter_path: string | null;
+  offer_letter_status?: string | null; offer_email_status?: string | null; certificate_pdf_path?: string | null;
+  lor_pdf_path?: string | null; certificate_email_status?: string | null; certificate_status?: string | null;
   gender?: string | null; applied_at?: string | null; [key: string]: unknown;
 };
 type Project = {
@@ -31,6 +33,11 @@ const statusClass = (status?: string | null) => {
   return 'bg-slate-50 text-slate-600 border-slate-200';
 };
 const humanStatus = (value?: string | null) => (value || 'Not submitted').replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+const offerAlreadyIssued = (app: Application) => Boolean(
+  app.offer_letter_path || app.offer_letter_issued_at ||
+  String(app.offer_email_status || '').toLowerCase() === 'sent' ||
+  String(app.offer_letter_status || '').toLowerCase() === 'issued'
+);
 
 export default function AdminDashboard({ onBack }: Props) {
   const [email, setEmail] = useState('');
@@ -96,17 +103,35 @@ export default function AdminDashboard({ onBack }: Props) {
 
   useEffect(() => { if (loggedIn) void loadData(); }, [loggedIn, loadData]);
 
+  // Apps Script writes directly to Supabase. Realtime keeps this Admin Panel
+  // in sync even when documents were issued manually from the Apps Script editor.
+  useEffect(() => {
+    if (!loggedIn) return;
+    const channel = supabase.channel('arsfamtech-admin-application-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applications' }, () => { void loadData(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [loggedIn, loadData]);
+
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setLoginLoading(true); setError(''); setMessage('');
     const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (loginError || !data.user) { setError(loginError?.message || 'Login failed.'); setLoginLoading(false); return; }
     const ok = await verifyAdmin(data.user.id);
-    if (ok) { setPassword(''); setMessage('Admin login successful.'); }
+    if (ok) {
+      setPassword('');
+      setMessage('Admin login successful.');
+      if (window.location.pathname.replace(/\/+$/, '') !== '/admin') {
+        window.history.pushState({}, '', '/admin');
+      }
+    }
     setLoginLoading(false);
   };
 
   const logout = async () => {
-    await supabase.auth.signOut(); setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
+    await supabase.auth.signOut();
+    window.history.pushState({}, '', '/intern-portal');
+    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
   };
 
   const signedFile = async (bucket: string, path: string, download = false) => {
@@ -126,25 +151,29 @@ export default function AdminDashboard({ onBack }: Props) {
     } catch (e: any) { setError(e?.message || 'File open nahi ho saki.'); }
   };
 
-  const updateApplicationStatus = async (applicationId: string, status: 'approved' | 'rejected') => {
-    if (!window.confirm(`Is application ko ${status} karna hai?`)) return;
-    setBusyId(applicationId); setError(''); setMessage('');
-    const { error: updateError } = await supabase.from('applications').update({ status }).eq('id', applicationId);
-    if (updateError) setError(updateError.message);
-    else { setMessage(`Application ${status} ho gayi.`); await loadData(); }
-    setBusyId(null);
-  };
-
   const issueOffer = async (applicationId: string) => {
     if (!window.confirm('Is intern ka official offer letter issue karna hai?')) return;
     setBusyId(applicationId); setError(''); setMessage('');
     try {
       const { data, error: invokeError } = await supabase.functions.invoke('issue-offer', { body: { application_id: applicationId } });
       if (invokeError) throw invokeError;
-      if (data?.error) throw new Error(data.error);
-      setMessage(`Offer letter issue ho gaya. Intern ID: ${data?.intern?.intern_id || data?.intern_id || 'Assigned'}.`);
+      if (data?.error || data?.success !== true) throw new Error(data?.error || 'Apps Script ne successful issuance confirm nahi ki.');
+      setMessage(data?.already_sent ? `Offer Letter pehle hi send ho chuka hai. Intern ID: ${data?.intern?.intern_id || 'Assigned'}.` : `Offer Letter PDF upload aur email send ho gayi. Intern ID: ${data?.intern?.intern_id || data?.intern_id || 'Assigned'}.`);
       await loadData();
     } catch (e: any) { setError(e?.message || 'Offer letter issue nahi ho saka.'); }
+    finally { setBusyId(null); }
+  };
+
+  const issueCompletion = async (applicationId: string) => {
+    if (!window.confirm('Payment-approved intern ko Certificate aur LOR email karne hain?')) return;
+    setBusyId(applicationId); setError(''); setMessage('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('issue-completion', { body: { application_id: applicationId } });
+      if (invokeError) throw invokeError;
+      if (data?.error || data?.success !== true) throw new Error(data?.error || 'Apps Script ne Certificate/LOR issuance confirm nahi ki.');
+      setMessage(data?.already_sent ? 'Certificate & LOR pehle hi Apps Script se send ho chuke hain.' : `Certificate & LOR PDFs upload aur email send ho gayi. Intern ID: ${data?.intern_id || 'Assigned'}.`);
+      await loadData();
+    } catch (e: any) { setError(e?.message || 'Certificate & LOR issue nahi ho sake.'); }
     finally { setBusyId(null); }
   };
 
@@ -234,12 +263,13 @@ export default function AdminDashboard({ onBack }: Props) {
           const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
           return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
             <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{person} {app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
-            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(app.offer_letter_issued_at ? 'issued' : 'pending')}`}>{app.offer_letter_issued_at ? 'Issued' : 'Not issued'}</span></div>
+            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(offerAlreadyIssued(app) ? 'issued' : app.offer_email_status || app.offer_letter_status || 'pending')}`}>{offerAlreadyIssued(app) ? 'Issued / Sent' : humanStatus(app.offer_email_status || app.offer_letter_status || 'Not sent')}</span>{app.offer_letter_issued_at && <p className="mt-1 text-[10px] text-slate-400">{dateLabel(app.offer_letter_issued_at)}</p>}</div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Final Project</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(project?.status)}`}>{humanStatus(project?.status)}</span></div>
-            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Certificate</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(certificate?.status)}`}>{certificate?.status ? humanStatus(certificate.status) : 'Not issued'}</span></div>
+            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Certificate</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(app.certificate_pdf_path && app.lor_pdf_path ? 'issued' : app.certificate_status || certificate?.status)}`}>{app.certificate_pdf_path && app.lor_pdf_path ? 'Already Sent from Apps Script' : humanStatus(app.certificate_status || certificate?.status || 'Not issued')}</span></div>
             <div className="flex flex-wrap gap-2 md:justify-end">
-              {app.status === 'pending' && <><button disabled={busyId === app.id} onClick={() => void updateApplicationStatus(app.id, 'approved')} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">Approve</button><button disabled={busyId === app.id} onClick={() => void updateApplicationStatus(app.id, 'rejected')} className="border border-rose-300 px-3 py-2 text-[11px] font-bold text-rose-700 disabled:opacity-50">Reject</button></>}
-              {app.status === 'approved' && !app.offer_letter_issued_at && <button disabled={busyId === app.id} onClick={() => void issueOffer(app.id)} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Please wait…' : 'Issue Offer'}</button>}
+              {!offerAlreadyIssued(app) && !['sending', 'processing'].includes(String(app.offer_email_status || app.offer_letter_status || '').toLowerCase()) && <button disabled={busyId === app.id} onClick={() => void issueOffer(app.id)} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Sending…' : 'Send Offer Letter'}</button>}
+              {offerAlreadyIssued(app) && <span className="self-center text-[10px] font-bold text-emerald-700">Offer Letter already sent</span>}
+              {!offerAlreadyIssued(app) && ['sending', 'processing'].includes(String(app.offer_email_status || app.offer_letter_status || '').toLowerCase()) && <span className="self-center text-[10px] font-bold text-amber-700">Offer Letter processing…</span>}
               <button onClick={() => setTab('tasks')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Task Review</button><button onClick={() => setTab('payments')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Payment Review</button>
             </div>
             {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
@@ -258,6 +288,7 @@ export default function AdminDashboard({ onBack }: Props) {
         const app = appById.get(payment.application_id); const pending = !['approved', 'rejected'].includes((payment.status || '').toLowerCase());
         return <article key={payment.id} className="border border-[#DFE8DC] bg-white p-4 sm:p-5"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-slate-900">{app?.full_name || 'Unknown intern'}</h3><span className={`border px-2 py-1 text-[10px] font-bold ${statusClass(payment.status)}`}>{humanStatus(payment.status)}</span></div><p className="mt-1 text-xs text-slate-500">{app?.intern_id || 'No Intern ID'} · {app?.email || '—'}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"><span>Amount: {payment.currency || 'PKR'} {payment.amount ?? 300}</span><span>Reference: {payment.transaction_reference || '—'}</span><span>Submitted: {dateLabel(payment.submitted_at)}</span></div>{payment.admin_notes && <p className="mt-2 border-l-2 border-[#9AB49A] bg-[#F6F9F5] px-3 py-2 text-xs text-slate-600">{payment.admin_notes}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => void openFile('payment-proofs', payment.proof_file_path, `${app?.full_name || 'Intern'} — Payment Proof`)} className="border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B]">Preview Proof</button><button onClick={() => void openFile('payment-proofs', payment.proof_file_path, 'Payment Proof', true)} className="border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Download</button></div></div>
           {pending && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button disabled={busyId === payment.id} onClick={() => void reviewPayment(payment, 'rejected')} className="border border-rose-300 px-4 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Reject</button><button disabled={busyId === payment.id} onClick={() => void reviewPayment(payment, 'approved')} className="bg-[#355E3B] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId === payment.id ? 'Please wait…' : 'Approve Payment'}</button></div>}
+          {!pending && (payment.status || '').toLowerCase() === 'approved' && app && <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">{app.certificate_pdf_path && app.lor_pdf_path && app.certificate_email_status === 'sent' ? <span className="text-xs font-bold text-emerald-700">Certificate & LOR already sent from Apps Script</span> : app.certificate_email_status === 'sending' ? <span className="text-xs font-bold text-amber-700">Certificate & LOR processing…</span> : <button disabled={busyId === app.id} onClick={() => void issueCompletion(app.id)} className="bg-[#355E3B] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Sending…' : 'Send Certificate & LOR'}</button>}</div>}
         </article>;
       })}</section>}
 
