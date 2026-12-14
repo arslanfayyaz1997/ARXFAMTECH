@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 type Application = {
   id: string; full_name: string; email: string; status: string; program: string | null;
   intern_id: string | null; offer_letter_issued_at: string | null; offer_letter_path: string | null;
-  offer_letter_status?: string | null; offer_email_status?: string | null; certificate_pdf_path?: string | null;
+  offer_letter_status?: string | null; offer_email_status?: string | null; offer_email_sent_at?: string | null; certificate_pdf_path?: string | null;
   lor_pdf_path?: string | null; certificate_email_status?: string | null; certificate_status?: string | null;
   gender?: string | null; applied_at?: string | null; [key: string]: unknown;
 };
@@ -33,11 +33,27 @@ const statusClass = (status?: string | null) => {
   return 'bg-slate-50 text-slate-600 border-slate-200';
 };
 const humanStatus = (value?: string | null) => (value || 'Not submitted').replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+// Treat an offer as genuinely sent only when the PDF path and successful
+// email confirmation are both present. Legacy "issued" timestamps/statuses
+// alone must never block a new send.
 const offerAlreadyIssued = (app: Application) => Boolean(
-  app.offer_letter_path || app.offer_letter_issued_at ||
-  String(app.offer_email_status || '').toLowerCase() === 'sent' ||
-  String(app.offer_letter_status || '').toLowerCase() === 'issued'
+  String(app.offer_letter_path || '').trim() &&
+  String(app.offer_email_status || '').trim().toLowerCase() === 'sent' &&
+  String(app.offer_email_sent_at || '').trim()
 );
+
+const offerIsProcessing = (app: Application) => {
+  const status = String(app.offer_email_status || app.offer_letter_status || '').trim().toLowerCase();
+  return status === 'sending' || status === 'processing';
+};
+
+const offerDisplayStatus = (app: Application) => {
+  if (offerAlreadyIssued(app)) return 'Issued / Sent';
+  if (offerIsProcessing(app)) return 'Processing';
+  const emailStatus = String(app.offer_email_status || '').trim().toLowerCase();
+  if (['failed', 'error'].includes(emailStatus)) return 'Failed';
+  return 'Not sent';
+};
 
 export default function AdminDashboard({ onBack }: Props) {
   const [email, setEmail] = useState('');
@@ -263,13 +279,13 @@ export default function AdminDashboard({ onBack }: Props) {
           const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
           return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
             <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{person} {app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
-            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(offerAlreadyIssued(app) ? 'issued' : app.offer_email_status || app.offer_letter_status || 'pending')}`}>{offerAlreadyIssued(app) ? 'Issued / Sent' : humanStatus(app.offer_email_status || app.offer_letter_status || 'Not sent')}</span>{app.offer_letter_issued_at && <p className="mt-1 text-[10px] text-slate-400">{dateLabel(app.offer_letter_issued_at)}</p>}</div>
+            <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(offerAlreadyIssued(app) ? 'issued' : offerIsProcessing(app) ? 'processing' : offerDisplayStatus(app) === 'Failed' ? 'failed' : 'pending')}`}>{offerDisplayStatus(app)}</span>{offerAlreadyIssued(app) && app.offer_letter_issued_at && <p className="mt-1 text-[10px] text-slate-400">{dateLabel(app.offer_letter_issued_at)}</p>}</div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Final Project</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(project?.status)}`}>{humanStatus(project?.status)}</span></div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Certificate</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(app.certificate_pdf_path && app.lor_pdf_path ? 'issued' : app.certificate_status || certificate?.status)}`}>{app.certificate_pdf_path && app.lor_pdf_path ? 'Already Sent from Apps Script' : humanStatus(app.certificate_status || certificate?.status || 'Not issued')}</span></div>
             <div className="flex flex-wrap gap-2 md:justify-end">
-              {!offerAlreadyIssued(app) && !['sending', 'processing'].includes(String(app.offer_email_status || app.offer_letter_status || '').toLowerCase()) && <button disabled={busyId === app.id} onClick={() => void issueOffer(app.id)} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Sending…' : 'Send Offer Letter'}</button>}
+              {!offerAlreadyIssued(app) && !offerIsProcessing(app) && <button disabled={busyId === app.id} onClick={() => void issueOffer(app.id)} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Sending…' : 'Send Offer Letter'}</button>}
               {offerAlreadyIssued(app) && <span className="self-center text-[10px] font-bold text-emerald-700">Offer Letter already sent</span>}
-              {!offerAlreadyIssued(app) && ['sending', 'processing'].includes(String(app.offer_email_status || app.offer_letter_status || '').toLowerCase()) && <span className="self-center text-[10px] font-bold text-amber-700">Offer Letter processing…</span>}
+              {!offerAlreadyIssued(app) && offerIsProcessing(app) && <span className="self-center text-[10px] font-bold text-amber-700">Offer Letter processing…</span>}
               <button onClick={() => setTab('tasks')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Task Review</button><button onClick={() => setTab('payments')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Payment Review</button>
             </div>
             {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
