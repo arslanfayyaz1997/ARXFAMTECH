@@ -514,6 +514,7 @@ function Apply() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [successInternId, setSuccessInternId] = useState<string | null>(null);
 
   const update = <K extends keyof ApplicationData>(
     key: K,
@@ -631,12 +632,8 @@ function Apply() {
 
       const internId = result.intern_id;
 
-      setMessage(
-        internId
-          ? `Your application has been successfully submitted to ARSFAMTECH. Your Intern ID is ${internId}. Our team will review your application and contact you regarding the next steps.`
-          : 'Your application has been successfully submitted to ARSFAMTECH. Our team will review your application and contact you regarding the next steps.'
-      );
-
+      setSuccessInternId(internId ? String(internId) : 'Application received');
+      setMessage('');
       setData(initialApplication);
       setStep(0);
 
@@ -1122,6 +1119,7 @@ function Apply() {
           </form>
         </div>
       </div>
+      {successInternId && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="application-success-title"><div className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div><h3 id="application-success-title" className="mt-4 text-xl font-extrabold text-[#24452A]">Application Submitted Successfully!</h3><p className="mt-2 text-sm leading-6 text-slate-600">Thank you for applying to ARSFAMTECH. Keep your Intern ID safe. If selected, your Offer Letter and further instructions will be sent to your registered email.</p><div className="mt-5 rounded-xl border border-[#DCE8DC] bg-[#F4F8F4] p-4"><p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">Your Intern ID</p><p className="mt-2 break-all text-lg font-black text-[#24452A]">{successInternId}</p></div><button type="button" onClick={() => setSuccessInternId(null)} className="mt-6 w-full rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white hover:bg-[#24452A]">Close</button></div></div>}
     </section>
   );
 }
@@ -1558,7 +1556,12 @@ type InternInfo = {
 export default function App() {
   const [portalView, setPortalView] = useState<
     'website' | 'login' | 'admin' | 'intern'
-  >(() => window.location.pathname.replace(/\/+$/, '') === '/intern-portal' ? 'login' : 'website');
+  >(() => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (path === '/admin') return 'admin';
+    if (path === '/intern-portal') return 'login';
+    return 'website';
+  });
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
   const [restoringInternSession, setRestoringInternSession] = useState(true);
@@ -1567,8 +1570,10 @@ export default function App() {
   useEffect(() => {
     const syncPortalRoute = () => {
       const path = window.location.pathname.replace(/\/+$/, '');
-      if (path === '/intern-portal') {
-        setPortalView(current => current === 'intern' || current === 'admin' ? current : 'login');
+      if (path === '/admin') {
+        setPortalView('admin');
+      } else if (path === '/intern-portal') {
+        setPortalView(current => current === 'intern' ? current : 'login');
       } else if (path !== '/verify-documents' && path !== '/verify' && path !== '/docverify') {
         setPortalView('website');
       }
@@ -1635,7 +1640,10 @@ if (
           window.history.pushState({}, '', '/');
           setPortalView('website');
         }}
-        onAdminLogin={() => setPortalView('admin')}
+        onAdminLogin={() => {
+          window.history.pushState({}, '', '/admin');
+          setPortalView('admin');
+        }}
         onInternLogin={async (email, internId) => {
 
           const { data, error } = await supabase.functions.invoke(
@@ -1683,7 +1691,10 @@ if (
   if (portalView === 'admin') {
     return (
       <AdminDashboard
-        onBack={() => setPortalView('login')}
+        onBack={() => {
+          window.history.pushState({}, '', '/intern-portal');
+          setPortalView('login');
+        }}
       />
     );
   }
