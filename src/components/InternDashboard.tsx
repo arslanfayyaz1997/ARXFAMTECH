@@ -1839,7 +1839,25 @@ export default function InternDashboard({
               <Download size={18} /> Download Project
             </button>
           ) : (
-            <div className="mt-5 rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">Your project guide is loading. Please refresh the portal if the download button does not appear.</div>
+            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm leading-6 text-amber-900">
+                Your assigned project is saved, but its PDF guide is not available yet. You can safely retry preparing the guide. Your existing project instructions and submission history will be preserved.
+              </p>
+              <button
+                type="button"
+                onClick={generateProjectPack}
+                disabled={projectGenerationBusy}
+                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2D5032] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {projectGenerationBusy ? <RefreshCw size={18} className="animate-spin" /> : <FileText size={18} />}
+                {projectGenerationBusy ? 'Preparing Your Project Guide...' : 'Generate My Project Guide'}
+              </button>
+              {projectGenerationMessage && (
+                <p role="status" aria-live="polite" className="mt-3 text-sm leading-6 text-amber-950">
+                  {projectGenerationMessage}
+                </p>
+              )}
+            </div>
           )}
           <p className="mt-3 text-center text-xs text-slate-500">Your original assigned guide remains the same whenever you download it.</p>
         </section>
