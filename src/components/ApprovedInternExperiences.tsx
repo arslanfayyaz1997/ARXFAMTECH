@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 type Experience = {
@@ -7,18 +8,21 @@ type Experience = {
   intern_id: string;
   program: string | null;
   message: string;
+  rating: number;
 };
 
 export default function ApprovedInternExperiences() {
   const [items, setItems] = useState<Experience[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     let alive = true;
 
     const loadExperiences = async () => {
       const { data, error } = await supabase.functions.invoke(
-        'intern-experiences',
-        { body: { action: 'list_public' } }
+        'intern-experience',
+        { body: { action: 'public_list' } }
       );
 
       if (error) {
@@ -27,7 +31,7 @@ export default function ApprovedInternExperiences() {
       }
 
       if (alive && data?.success) {
-        setItems(data.experiences || []);
+        setItems(data.reviews || []);
       }
     };
 
@@ -38,115 +42,172 @@ export default function ApprovedInternExperiences() {
     };
   }, []);
 
+  useEffect(() => {
+    if (items.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      setActiveIndex(current => (current + 1) % items.length);
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [items.length]);
+
   if (!items.length) return null;
 
-  const cards = [...items, ...items];
+  const current = items[activeIndex];
+
+  const previous = () => {
+    setActiveIndex(index => (index - 1 + items.length) % items.length);
+  };
+
+  const next = () => {
+    setActiveIndex(index => (index + 1) % items.length);
+  };
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = event.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+
+    const difference = event.changedTouches[0].clientX - touchStartX.current;
+
+    if (difference < -45) next();
+    if (difference > 45) previous();
+
+    touchStartX.current = null;
+  };
 
   return (
     <section
       id="intern-experiences"
-      className="relative overflow-hidden bg-[#F3F7F2] py-24"
+      className="relative overflow-hidden bg-[#141414] py-20 text-white sm:py-24"
     >
-      <div className="pointer-events-none absolute -left-40 top-10 h-80 w-80 rounded-full bg-[#9DBA9E]/30 blur-[100px]" />
-      <div className="pointer-events-none absolute -right-40 bottom-0 h-80 w-80 rounded-full bg-[#527653]/15 blur-[100px]" />
+      <div className="mx-auto max-w-6xl px-5">
 
-      <div className="relative mx-auto mb-14 max-w-3xl px-5 text-center">
-        <span className="inline-block border border-[#355E3B]/20 bg-white px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#527653]">
-          Real Stories · Real Experiences
-        </span>
+        {/* Section Heading */}
+        <div className="mb-12 text-center">
+          <p className="mb-4 text-xs font-bold uppercase tracking-[0.35em] text-[#55D638]">
+            Testimonials
+          </p>
 
-        <h2 className="mt-5 font-display text-3xl font-black text-[#24452A] sm:text-4xl md:text-5xl">
-          Voices of Our Interns
-        </h2>
+          <h2 className="font-display text-3xl font-black uppercase tracking-tight text-white sm:text-4xl md:text-5xl">
+            What Students Say About ARSFAMTECH
+          </h2>
 
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600 md:text-base">
-          Discover the journeys, experiences and achievements shared by
-          members of the ARSFAMTECH internship community.
-        </p>
-      </div>
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[#A6A6A6] sm:text-base">
+            Real experiences and stories shared by students who have been
+            part of the ARSFAMTECH internship community.
+          </p>
+        </div>
 
-      <div className="relative">
-        <div className="experience-track flex w-max items-stretch gap-7 px-4">
-          {cards.map((item, index) => (
-            <article
-              key={`${item.id}-${index}`}
-              className="experience-card group relative flex w-[310px] shrink-0 flex-col border border-white/80 bg-white/85 p-7 shadow-[0_20px_55px_rgba(36,69,42,0.12)] backdrop-blur-xl sm:w-[370px] sm:p-8"
-            >
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#355E3B] via-[#91AC92] to-[#355E3B]" />
+        {/* Review Slider */}
+        <div
+          className="mx-auto max-w-3xl"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          <article
+            className="border border-[#353535] bg-[#1C1C1C] px-6 py-9 shadow-2xl transition-all duration-500 sm:px-12 sm:py-12"
+          >
+            {/* Initial + Review */}
+            <div className="flex flex-col items-center text-center">
 
-              <div className="flex items-center justify-between">
-                <span className="font-serif text-6xl leading-none text-[#A8C5A8]">
-                  “
-                </span>
-                <span className="border border-[#DCE9DC] bg-[#F3F7F2] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#355E3B]">
-                  Verified Experience
-                </span>
+              <div
+                className="mb-7 flex h-20 w-20 shrink-0 items-center justify-center border border-[#55D638]/40 bg-[#242424] text-3xl font-black uppercase text-[#55D638]"
+                style={{ borderRadius: '50%' }}
+              >
+                {current.full_name?.trim()?.charAt(0) || 'I'}
               </div>
 
-              <p className="my-5 flex-1 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
-                {item.message}
+              <div className="mb-5 flex items-center justify-center gap-1">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <svg
+                    key={index}
+                    viewBox="0 0 24 24"
+                    className={`h-5 w-5 ${
+                      index < Math.min(5, Math.max(0, current.rating || 0))
+                        ? 'fill-[#55D638]'
+                        : 'fill-[#484848]'
+                    }`}
+                  >
+                    <path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z" />
+                  </svg>
+                ))}
+              </div>
+
+              <p className="mb-8 max-w-2xl whitespace-pre-wrap break-words text-base leading-8 text-[#D0D0D0] sm:text-lg">
+                “{current.message}”
               </p>
 
-              <div className="mt-5 border-t border-[#E5EDE5] pt-5">
-                <p className="font-display text-base font-extrabold text-[#24452A]">
-                  {item.full_name}
+              <div className="h-px w-full max-w-sm bg-[#383838]" />
+
+              {/* Intern Details */}
+              <div className="mt-7">
+                <h3 className="text-xl font-extrabold text-white">
+                  {current.full_name}
+                </h3>
+
+                <p className="mt-2 text-sm font-semibold text-[#55D638]">
+                  {current.program || 'ARSFAMTECH Intern'}
                 </p>
 
-                <p className="mt-1 text-xs font-bold tracking-wide text-[#527653]">
-                  {item.intern_id}
-                </p>
-
-                <p className="mt-2 text-xs text-slate-500">
-                  {item.program || 'ARSFAMTECH Intern'}
+                <p className="mt-2 text-xs font-medium tracking-wider text-[#999999]">
+                  Intern ID: {current.intern_id}
                 </p>
               </div>
-            </article>
-          ))}
+            </div>
+          </article>
+
+          {/* Slider Controls */}
+          {items.length > 1 && (
+            <div className="mt-8 flex items-center justify-center gap-7">
+              <button
+                type="button"
+                onClick={previous}
+                aria-label="Previous review"
+                className="flex h-11 w-11 items-center justify-center border border-[#555555] text-white transition hover:border-[#55D638] hover:text-[#55D638]"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+
+              <div className="flex items-center gap-2">
+                {items.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveIndex(index)}
+                    aria-label={`Go to review ${index + 1}`}
+                    className={`h-2 transition-all duration-300 ${
+                      activeIndex === index
+                        ? 'w-7 bg-[#55D638]'
+                        : 'w-2 bg-[#626262] hover:bg-[#55D638]'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={next}
+                aria-label="Next review"
+                className="flex h-11 w-11 items-center justify-center border border-[#555555] text-white transition hover:border-[#55D638] hover:text-[#55D638]"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          )}
         </div>
+
+        <p className="mt-10 text-center text-xs tracking-wider text-[#777777]">
+          SHARED BY THE ARSFAMTECH INTERNSHIP COMMUNITY
+        </p>
       </div>
-
-      <p className="relative mt-10 text-center text-xs font-medium tracking-wide text-slate-500">
-        Experiences shared by our internship community
-      </p>
-
-      <style>{`
-        .experience-track {
-          animation: experience-marquee 45s linear infinite;
-          perspective: 1200px;
-        }
-
-        .experience-track:hover {
-          animation-play-state: paused;
-        }
-
-        .experience-card {
-          transform: perspective(1200px) rotateY(-3deg) translateZ(0);
-          transition:
-            transform 500ms ease,
-            box-shadow 500ms ease,
-            border-color 500ms ease;
-        }
-
-        .experience-card:hover {
-          transform: perspective(1200px) rotateY(0deg) translateY(-12px) translateZ(35px);
-          box-shadow: 0 30px 65px rgba(36,69,42,0.20);
-          border-color: #91AC92;
-        }
-
-        @keyframes experience-marquee {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .experience-track {
-            animation: none;
-          }
-          .experience-card {
-            transform: none;
-          }
-        }
-      `}</style>
     </section>
   );
 }
