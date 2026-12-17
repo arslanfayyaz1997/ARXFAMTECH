@@ -244,6 +244,7 @@ export default function ApprovedInternExperiences() {
 
   useEffect(() => {
     void loadExperiences();
+
     const refresh = window.setInterval(() => {
       void loadExperiences();
     }, 30000);
@@ -319,7 +320,7 @@ export default function ApprovedInternExperiences() {
 
       <div className="relative mx-auto max-w-5xl">
         <div className="mb-10 text-center">
-          <p className="mb-3 text-xs font-bold uppercase tracking-[.24em] text-white/75">
+          <p className="mb-4 text-sm font-extrabold uppercase tracking-[.35em] text-white drop-shadow-lg sm:text-base">
             Student Experiences
           </p>
 
@@ -393,12 +394,6 @@ export default function ApprovedInternExperiences() {
                     {current.full_name}
                   </h3>
 
-                  {current.isSample && (
-                    <p className="mb-4 text-center text-[10px] font-semibold uppercase tracking-[.16em] text-[#718A72]">
-                      Illustrative preview
-                    </p>
-                  )}
-
                   <div
                     className="mb-6 flex items-center justify-center gap-1 text-[#E6AD32]"
                     aria-label={`${current.rating} out of 5 stars`}
@@ -451,10 +446,6 @@ export default function ApprovedInternExperiences() {
                 </>
               )}
             </div>
-
-            <p className="mt-7 text-center text-xs font-semibold tracking-wider text-white/75">
-              {index + 1} / {items.length}
-            </p>
           </>
         )}
       </div>
