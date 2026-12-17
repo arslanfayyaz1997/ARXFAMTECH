@@ -19,6 +19,11 @@ type Payment = {
   amount?: number | null; currency?: string | null; transaction_reference?: string | null;
 };
 type Certificate = { application_id: string; status: string | null; certificate_id: string | null; issue_date: string | null };
+type Experience = {
+  id: string; application_id: string; full_name: string; intern_id: string;
+  program: string | null; message: string; rating: number; status: string;
+  submitted_at?: string | null; consent_public?: boolean;
+};
 type Props = { onBack: () => void };
 type Tab = 'interns' | 'tasks' | 'payments' | 'projects';
 
@@ -67,6 +72,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [experiences, setExperiences] = useState<Experience[]>([]);
   const [tab, setTab] = useState<Tab>('interns');
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
@@ -76,7 +82,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const verifyAdmin = useCallback(async (userId: string) => {
     const { data, error: profileError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
     if (profileError || data?.role !== 'admin') {
-      await supabase.auth.signOut({ scope: 'local' }); setLoggedIn(false); setError('Access denied. Admin account required.'); return false;
+      await supabase.auth.signOut(); setLoggedIn(false); setError('Access denied. Admin account required.'); return false;
     }
     setLoggedIn(true); setError(''); return true;
   }, []);
@@ -100,11 +106,13 @@ export default function AdminDashboard({ onBack }: Props) {
     try {
       // select('*') keeps this dashboard compatible with the current applications schema,
       // including optional applicant fields such as gender without assuming they exist.
-      const [appRes, projectRes, paymentRes, certRes] = await Promise.all([
+      const [appRes, projectRes, paymentRes, certRes, experienceRes] = await Promise.all([
         supabase.from('applications').select('*').order('applied_at', { ascending: false }).limit(PAGE_SIZE),
         supabase.from('intern_projects').select('id,application_id,status,submitted_at,reviewed_at,title,admin_feedback,submission_pdf_path,field').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('payments').select('id,application_id,status,submitted_at,reviewed_at,proof_file_path,admin_notes,amount,currency,transaction_reference').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('certificates').select('application_id,status,certificate_id,issue_date').limit(500),
+        // Admin-only endpoint returns all submitted reviews, including pending ones.
+        supabase.functions.invoke('intern-experience', { body: { action: 'admin_list' } }),
       ]);
       const firstError = appRes.error || projectRes.error || paymentRes.error || certRes.error;
       if (firstError) throw firstError;
@@ -112,6 +120,13 @@ export default function AdminDashboard({ onBack }: Props) {
       setProjects((projectRes.data || []) as Project[]);
       setPayments((paymentRes.data || []) as Payment[]);
       setCertificates((certRes.data || []) as Certificate[]);
+      if (experienceRes.error) {
+        console.error('Intern reviews could not be loaded:', experienceRes.error);
+        setExperiences([]);
+      } else {
+        const reviewRows = experienceRes.data?.reviews ?? experienceRes.data?.experiences ?? experienceRes.data?.items ?? [];
+        setExperiences(Array.isArray(reviewRows) ? reviewRows as Experience[] : []);
+      }
     } catch (e: any) {
       setError(e?.message || 'Dashboard records load nahi ho sake.');
     } finally { setLoading(false); }
@@ -145,9 +160,9 @@ export default function AdminDashboard({ onBack }: Props) {
   };
 
   const logout = async () => {
-    await supabase.auth.signOut({ scope: 'local' });
+    await supabase.auth.signOut();
     window.history.pushState({}, '', '/intern-portal');
-    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
+    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setExperiences([]); setMessage(''); setError('');
   };
 
   const signedFile = async (bucket: string, path: string, download = false) => {
@@ -275,7 +290,7 @@ export default function AdminDashboard({ onBack }: Props) {
       {tab === 'interns' && <section className="overflow-hidden border border-[#DFE8DC] bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4"><div><h2 className="text-sm font-bold text-[#24452B]">Intern Directory</h2><p className="mt-1 text-xs text-slate-500">Naam, contact, offer aur certificate status.</p></div><span className="text-xs text-slate-500">{filteredApps.length} records loaded</span></div>
         {filteredApps.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Koi record nahi mila.</div> : <div className="divide-y divide-slate-100">{filteredApps.map((app) => {
-          const project = latestFor(projects, app.id); const payment = latestFor(payments, app.id); const certificate = certificates.find((c) => c.application_id === app.id);
+          const project = latestFor(projects, app.id); const payment = latestFor(payments, app.id); const certificate = certificates.find((c) => c.application_id === app.id); const experience = latestFor(experiences, app.id);
           const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
           return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
             <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{person} {app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
@@ -289,6 +304,15 @@ export default function AdminDashboard({ onBack }: Props) {
               <button onClick={() => setTab('tasks')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Task Review</button><button onClick={() => setTab('payments')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Payment Review</button>
             </div>
             {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
+            {experience && <div className="md:col-span-5 border-t border-slate-100 pt-3">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Intern Experience</span>
+                <span className={`border px-2 py-0.5 text-[10px] font-bold ${statusClass(experience.status)}`}>{humanStatus(experience.status)}</span>
+                <span className="text-xs tracking-wide text-amber-500" aria-label={`${experience.rating} out of 5 stars`}>{'★'.repeat(Math.max(0, Math.min(5, Number(experience.rating) || 0)))}{'☆'.repeat(5 - Math.max(0, Math.min(5, Number(experience.rating) || 0)))}</span>
+                {experience.submitted_at && <span className="text-[10px] text-slate-400">{dateLabel(experience.submitted_at)}</span>}
+              </div>
+              <p className="whitespace-pre-wrap break-words text-xs leading-5 text-slate-700">{experience.message}</p>
+            </div>}
           </article>;
         })}</div>}
       </section>}
