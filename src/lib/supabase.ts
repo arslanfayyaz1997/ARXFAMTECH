@@ -8,7 +8,32 @@ if (!supabaseUrl || !supabasePublishableKey) {
   throw new Error('Supabase environment variables are missing.');
 }
 
+// Each browser tab gets its own persistent session key.
+const TAB_SESSION_ID_KEY = 'arsfamtech:tab-session-id';
+
+function getTabSessionId(): string {
+  let tabSessionId = sessionStorage.getItem(TAB_SESSION_ID_KEY);
+
+  if (!tabSessionId) {
+    tabSessionId = crypto.randomUUID();
+    sessionStorage.setItem(TAB_SESSION_ID_KEY, tabSessionId);
+  }
+
+  return tabSessionId;
+}
+
+const tabSessionId = getTabSessionId();
+
 export const supabase = createClient(
   supabaseUrl,
-  supabasePublishableKey
+  supabasePublishableKey,
+  {
+    auth: {
+      storage: window.sessionStorage,
+      storageKey: `arsfamtech-auth-${tabSessionId}`,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
+  }
 );
