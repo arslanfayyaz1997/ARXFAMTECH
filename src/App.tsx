@@ -1564,7 +1564,9 @@ export default function App() {
   });
 
   const [internInfo, setInternInfo] = useState<InternInfo | null>(null);
-  const [restoringInternSession, setRestoringInternSession] = useState(true);
+  const [restoringInternSession, setRestoringInternSession] = useState(() =>
+    (window.location.pathname.replace(/\/+$/, '') || '/') === '/intern-portal'
+  );
 
   // Keep portal navigation in sync with the browser URL and back/forward buttons.
   useEffect(() => {
@@ -1582,11 +1584,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', syncPortalRoute);
   }, []);
 
-  // Restore an existing intern session after refresh or when returning to the site.
+  // Restore an intern session only inside /intern-portal.
+  // Public pages and the admin route must never be converted into the intern dashboard.
   useEffect(() => {
     let cancelled = false;
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+
+    if (currentPath !== '/intern-portal' || portalView !== 'login') {
+      setRestoringInternSession(false);
+      return () => { cancelled = true; };
+    }
 
     const restoreSession = async () => {
+      setRestoringInternSession(true);
+
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
@@ -1612,7 +1623,7 @@ export default function App() {
         }
       } catch (error) {
         console.error('Could not restore intern session:', error);
-        // Keep the saved auth session; never sign the intern out automatically here.
+        // Keep the saved auth session; do not sign the intern out automatically.
       } finally {
         if (!cancelled) setRestoringInternSession(false);
       }
@@ -1620,7 +1631,7 @@ export default function App() {
 
     restoreSession();
     return () => { cancelled = true; };
-  }, []);
+  }, [portalView]);
 
 // PUBLIC DOCUMENT VERIFICATION PAGE
 const currentPath = window.location.pathname.replace(/\/+$/, '');
@@ -1702,16 +1713,13 @@ if (
   // INTERN DASHBOARD
   if (portalView === 'intern' && internInfo) {
     const handleInternLogout = async () => {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
 
       if (error) {
         console.error('Logout error:', error);
         return;
       }
 
-      try {
-        window.localStorage.removeItem(`arsfamtech:intern:last-tab:${internInfo?.application_id || ''}`);
-      } catch { /* storage may be unavailable */ }
       setInternInfo(null);
       setPortalView('login');
     };
@@ -1724,7 +1732,7 @@ if (
     );
   }
 
-  if (restoringInternSession) {
+  if (restoringInternSession && currentPath === '/intern-portal') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F5F7F4]">
         <div className="text-center">
@@ -1784,3 +1792,5 @@ if (
     </>
   );
 }
+
+    
