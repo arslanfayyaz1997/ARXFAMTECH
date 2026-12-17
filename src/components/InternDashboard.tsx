@@ -24,6 +24,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Star,
   Target,
   X,
 } from 'lucide-react';
@@ -529,6 +530,7 @@ export default function InternDashboard({
   const [selectedPaymentFile, setSelectedPaymentFile] = useState<File | null>(null);
   const [paymentPreviewUrl, setPaymentPreviewUrl] = useState<string | null>(null);
   const [experienceMessage, setExperienceMessage] = useState('');
+  const [experienceRating, setExperienceRating] = useState(5);
   const [experienceConsent, setExperienceConsent] = useState(false);
   const [experienceRecord, setExperienceRecord] = useState<any>(null);
   const [experienceBusy, setExperienceBusy] = useState(false);
@@ -581,7 +583,7 @@ export default function InternDashboard({
     setExperienceBusy(true); setExperienceError(''); setExperienceNotice('');
     try {
       const { data, error } = await supabase.functions.invoke('intern-experiences', {
-        body: { action: 'submit', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, message: experienceMessage.trim(), consent_public: experienceConsent },
+        body: { action: 'submit', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, message: experienceMessage.trim(), rating: experienceRating, consent_public: experienceConsent },
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || 'Your experience could not be saved.');
@@ -600,7 +602,7 @@ export default function InternDashboard({
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || 'Your message could not be deleted.');
-      setExperienceRecord(null); setExperienceMessage(''); setExperienceConsent(false);
+      setExperienceRecord(null); setExperienceMessage(''); setExperienceRating(5); setExperienceConsent(false);
       setExperienceNotice('Your message has been deleted.');
     } catch (e: any) { setExperienceError(e?.message || 'Your message could not be deleted.'); }
     finally { setExperienceBusy(false); }
@@ -2243,6 +2245,23 @@ export default function InternDashboard({
 
   const renderCertificate = () => {
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
+    const credentialId = certificate?.certificate_id || intern.intern_id;
+    const credentialName = `${certificate?.internship_track || program} Internship Certificate`;
+    const issueDateValue = certificate?.issue_date || payment?.reviewed_at || null;
+    const issueDate = issueDateValue ? parseLocalDate(issueDateValue) : null;
+    const credentialUrl = `https://www.arsfamtech.site/verify?certificate=${encodeURIComponent(credentialId)}`;
+    const linkedInParams = new URLSearchParams({
+      startTask: 'CERTIFICATION_NAME',
+      name: credentialName,
+      organizationName: 'ARSFAMTECH',
+      certId: credentialId,
+      certUrl: credentialUrl,
+    });
+    if (issueDate && !Number.isNaN(issueDate.getTime())) {
+      linkedInParams.set('issueYear', String(issueDate.getFullYear()));
+      linkedInParams.set('issueMonth', String(issueDate.getMonth() + 1));
+    }
+    const linkedInCredentialUrl = `https://www.linkedin.com/profile/add?${linkedInParams.toString()}`;
     return (
     <div className="space-y-6">
       <JourneyProgressCard />
@@ -2284,18 +2303,55 @@ export default function InternDashboard({
                 <button type="button" disabled={!certificatePreviewUrl} onClick={() => certificatePreviewUrl && void downloadDocument(certificatePreviewUrl, `ARSFAMTECH-Certificate-${intern.intern_id}.pdf`)} className="inline-flex items-center gap-2 rounded-xl bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-50">
                   <Download size={18} /> Download Certificate
                 </button>
-                <a href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(`${program} Internship Certificate`)}&organizationName=ARSFAMTECH&certId=${encodeURIComponent(certificate?.certificate_id || intern.intern_id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] transition hover:bg-[#F0F5EF]">Add to LinkedIn</a>
+                <a href={linkedInCredentialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] transition hover:bg-[#F0F5EF]">Add to LinkedIn</a>
               </div>
               <div className="mt-8 border-t border-slate-200 pt-7">
-                <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#64816A]">Your voice matters</p><h4 className="mt-1 text-xl font-extrabold text-slate-900">Share Your Journey with ARSFAMTECH</h4><p className="mt-2 text-sm leading-6 text-slate-500">Tell us about your internship experience, what you learned, and what could be improved.</p></div>
-                <form onSubmit={submitExperience} className="space-y-4">
-                  <label className="block text-sm font-semibold text-slate-700">Your experience<textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="Write about your learning experience..." className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10" required /></label>
-                  <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600"><input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#355E3B]" /><span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and message publicly after approval. If unchecked, my message will only be visible to the administration team.</span></label>
-                  {experienceRecord?.status && <p className="text-xs text-slate-500">Current review status: <strong>{statusLabel(experienceRecord.status)}</strong></p>}
-                  {experienceNotice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
-                  {experienceError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
-                  <div className="flex flex-wrap gap-3"><button type="submit" disabled={experienceBusy} className="inline-flex min-h-11 items-center justify-center bg-[#355E3B] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#274A2E] disabled:cursor-not-allowed disabled:opacity-60">{experienceBusy ? 'Please wait...' : experienceRecord ? 'Update My Message' : 'Submit My Message'}</button>{experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-11 items-center justify-center border border-rose-300 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">Delete My Message</button>}</div>
-                </form>
+                <div className="relative overflow-hidden rounded-2xl border border-[#E5EBDD] bg-gradient-to-br from-[#F7FAF5] via-white to-[#F4F0E5] p-5 shadow-sm sm:p-7">
+                  <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[#E8EFE5]/70 blur-2xl" />
+                  <div className="relative">
+                    <div className="mb-5 flex items-start gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#355E3B] text-white shadow-md shadow-[#355E3B]/20">
+                        <Sparkles size={22} />
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#64816A]">Your voice matters</p>
+                        <h4 className="mt-1 text-xl font-extrabold tracking-tight text-[#243D28] sm:text-2xl">Share Your Experience</h4>
+                        <p className="mt-1 text-sm leading-6 text-slate-600">Your feedback helps us create a better learning experience for every intern.</p>
+                      </div>
+                    </div>
+                    <form onSubmit={submitExperience} className="space-y-5">
+                      <fieldset>
+                        <legend className="mb-2 text-sm font-bold text-slate-800">Rate your experience</legend>
+                        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Rating from one to five stars">
+                          {[1, 2, 3, 4, 5].map((value) => (
+                            <button key={value} type="button" role="radio" aria-checked={experienceRating === value} aria-label={`${value} star${value > 1 ? 's' : ''}`} onClick={() => setExperienceRating(value)} className="rounded-lg p-1 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[#D7A83E]">
+                              <Star size={30} className={value <= experienceRating ? 'fill-[#E5B544] text-[#D5A12C]' : 'fill-transparent text-slate-300'} />
+                            </button>
+                          ))}
+                          <span className="ml-1 rounded-full bg-[#F5EBD1] px-3 py-1 text-xs font-extrabold text-[#8A641B]">{experienceRating}.0 / 5</span>
+                        </div>
+                      </fieldset>
+                      <label className="block text-sm font-bold text-slate-800">Tell us about your journey
+                        <textarea value={experienceMessage} onChange={(e) => setExperienceMessage(e.target.value)} rows={5} maxLength={3000} placeholder="What did you learn? How did ARSFAMTECH help you grow? Share your experience..." className="mt-2 w-full rounded-xl border border-[#DCE5D8] bg-white/90 px-4 py-3 text-sm font-normal leading-6 text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#64816A] focus:ring-4 focus:ring-[#355E3B]/10" required />
+                        <span className="mt-1 block text-right text-[11px] font-medium text-slate-400">{experienceMessage.length}/3000</span>
+                      </label>
+                      <label className="flex items-start gap-3 rounded-xl border border-[#E6E9DF] bg-white/80 p-4 text-xs leading-5 text-slate-600">
+                        <input type="checkbox" checked={experienceConsent} onChange={(e) => setExperienceConsent(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#355E3B]" />
+                        <span>I give ARSFAMTECH permission to display my name, Intern ID, internship program, and review publicly after admin approval. If unchecked, my feedback will remain visible only to the administration team.</span>
+                      </label>
+                      {experienceRecord?.status && <p className="text-xs text-slate-500">Review status: <strong className="text-[#355E3B]">{statusLabel(experienceRecord.status)}</strong></p>}
+                      {experienceNotice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{experienceNotice}</p>}
+                      {experienceError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{experienceError}</p>}
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button type="submit" disabled={experienceBusy || experienceMessage.trim().length < 10} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#355E3B] to-[#527B57] px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-[#355E3B]/20 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+                          {experienceBusy ? <><RefreshCw size={16} className="animate-spin" /> Submitting...</> : <><Star size={16} className="fill-current" /> {experienceRecord ? 'Update Review' : 'Submit Review'}</>}
+                        </button>
+                        {experienceRecord && <button type="button" disabled={experienceBusy} onClick={() => void deleteExperience()} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-rose-200 bg-white px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">Delete Review</button>}
+                      </div>
+                      <p className="flex items-center gap-2 text-xs text-slate-500"><ShieldCheck size={14} className="text-[#64816A]" /> Reviews are checked by our team and published only after admin approval.</p>
+                    </form>
+                  </div>
+                </div>
               </div>
             </>
           ) : (
