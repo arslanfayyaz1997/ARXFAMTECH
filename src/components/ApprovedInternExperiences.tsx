@@ -1,5 +1,6 @@
 
-import { useEffect, useRef, useState, type TouchEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 type Experience = {
@@ -12,185 +13,184 @@ type Experience = {
   isSample?: boolean;
 };
 
-// Demo preview reviews. These are not genuine testimonials.
 const sampleReviews: Experience[] = [
   {
-    id: 'sample-01',
-    full_name: 'Ayesha Khan',
+    id: 'sample-001',
+    full_name: 'James Carter',
     intern_id: 'ARS-2026-000001',
     program: 'Web Development',
-    message: 'The internship helped me understand practical web development and improve my confidence while building projects.',
+    message: 'The internship helped me understand practical web development concepts and improve my coding skills.',
     rating: 5,
     isSample: true,
   },
   {
-    id: 'sample-02',
-    full_name: 'Fatima Ahmed',
+    id: 'sample-002',
+    full_name: 'Oliver Smith',
     intern_id: 'ARS-2026-000002',
-    program: 'UI/UX Design',
-    message: 'I learned how to approach design problems and create user-friendly interfaces. The experience was valuable.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-03',
-    full_name: 'Hira Malik',
-    intern_id: 'ARS-2026-000003',
-    program: 'Python Automation',
-    message: 'Working through practical tasks made programming concepts easier to understand.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-04',
-    full_name: 'Sana Ali',
-    intern_id: 'ARS-2026-000004',
-    program: 'Data Analytics',
-    message: 'I gained a better understanding of data handling, analysis and presenting results.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-05',
-    full_name: 'Zainab Noor',
-    intern_id: 'ARS-2026-000005',
-    program: 'Cyber Security',
-    message: 'The learning activities introduced me to important security concepts and practical approaches.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-06',
-    full_name: 'Maryam Iqbal',
-    intern_id: 'ARS-2026-000006',
     program: 'AI & Machine Learning',
-    message: 'I enjoyed exploring AI concepts and learning how machine learning projects are structured.',
+    message: 'I gained a better understanding of machine learning concepts and enjoyed the practical learning experience.',
     rating: 5,
     isSample: true,
   },
   {
-    id: 'sample-07',
-    full_name: 'Laiba Hassan',
-    intern_id: 'ARS-2026-000007',
-    program: 'Front-End Development',
-    message: 'This program gave me a clearer understanding of responsive layouts and front-end development.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-08',
-    full_name: 'Maham Raza',
-    intern_id: 'ARS-2026-000008',
-    program: 'Software Testing & QA Automation',
-    message: 'I learned why testing matters and how to approach software quality systematically.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-09',
-    full_name: 'Iqra Javed',
-    intern_id: 'ARS-2026-000009',
-    program: 'Backend Development with Supabase',
-    message: 'The practical exercises helped me understand databases, backend logic and application integration.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-10',
-    full_name: 'Anam Fatima',
-    intern_id: 'ARS-2026-000010',
-    program: 'Prompt Engineering',
-    message: 'I developed a better understanding of writing prompts and using AI tools effectively.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-11',
-    full_name: 'Komal Shah',
-    intern_id: 'ARS-2026-000011',
-    program: 'Flutter Development',
-    message: 'The program introduced me to mobile application development and a more structured coding workflow.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-12',
-    full_name: 'Nimra Tariq',
-    intern_id: 'ARS-2026-000012',
+    id: 'sample-003',
+    full_name: 'Ethan Wilson',
+    intern_id: 'ARS-2026-000003',
     program: 'Cloud & DevOps',
-    message: 'I learned the basics of cloud platforms and how development and deployment workflows connect.',
+    message: 'The tasks helped me understand cloud technologies and the basics of modern deployment workflows.',
     rating: 5,
     isSample: true,
   },
   {
-    id: 'sample-13',
-    full_name: 'Sidra Nawaz',
-    intern_id: 'ARS-2026-000013',
-    program: 'AI Workflow Automation',
-    message: 'The exercises helped me understand how repetitive tasks can be improved through automation.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-14',
-    full_name: 'Rabia Anwar',
-    intern_id: 'ARS-2026-000014',
-    program: 'GitHub & Open Source',
-    message: 'I became more familiar with version control, collaboration and organizing development work.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-15',
-    full_name: 'Kinza Yousaf',
-    intern_id: 'ARS-2026-000015',
-    program: 'AI Chatbot & RAG Development',
-    message: 'Exploring chatbot development gave me a useful introduction to modern AI applications.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-16',
-    full_name: 'Ali Raza',
-    intern_id: 'ARS-2026-000016',
-    program: 'Web Development',
-    message: 'The practical learning approach helped me strengthen my coding fundamentals and problem-solving.',
-    rating: 5,
-    isSample: true,
-  },
-  {
-    id: 'sample-17',
-    full_name: 'Usman Ahmed',
-    intern_id: 'ARS-2026-000017',
+    id: 'sample-004',
+    full_name: 'Noah Anderson',
+    intern_id: 'ARS-2026-000004',
     program: 'Python Automation',
-    message: 'I gained useful practice with Python and learned how automation can simplify everyday tasks.',
+    message: 'I learned how Python can be used to automate repetitive tasks and solve practical problems.',
     rating: 5,
     isSample: true,
   },
   {
-    id: 'sample-18',
-    full_name: 'Hamza Malik',
-    intern_id: 'ARS-2026-000018',
+    id: 'sample-005',
+    full_name: 'Lucas Brown',
+    intern_id: 'ARS-2026-000005',
+    program: 'UI/UX Design',
+    message: 'This learning experience helped me understand user-friendly design and improve my creative thinking.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-006',
+    full_name: 'Ayesha Khan',
+    intern_id: 'ARS-2026-000006',
+    program: 'Front-End Development',
+    message: 'Is experience se mujhe frontend development aur responsive websites banane ki practical understanding mili.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-007',
+    full_name: 'Fatima Ahmed',
+    intern_id: 'ARS-2026-000007',
+    program: 'Prompt Engineering',
+    message: 'Mujhe AI tools ke sath effective prompts likhna aur behtar results hasil karna seekhne ko mila.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-008',
+    full_name: 'Hira Malik',
+    intern_id: 'ARS-2026-000008',
+    program: 'Data Analytics',
+    message: 'Practical activities ki wajah se data ko understand karna aur useful insights nikalna seekha.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-009',
+    full_name: 'Zainab Ali',
+    intern_id: 'ARS-2026-000009',
     program: 'Cyber Security',
-    message: 'The learning material helped me build awareness of security practices and technical fundamentals.',
+    message: 'Cybersecurity fundamentals aur online security practices ke bare mein achi understanding mili.',
     rating: 5,
     isSample: true,
   },
   {
-    id: 'sample-19',
-    full_name: 'Bilal Hassan',
+    id: 'sample-010',
+    full_name: 'Maryam Shah',
+    intern_id: 'ARS-2026-000010',
+    program: 'AI Workflow Automation',
+    message: 'AI workflows aur automation ke practical use cases samajhne ka acha moka mila.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-011',
+    full_name: 'Iqra Siddiqui',
+    intern_id: 'ARS-2026-000011',
+    program: 'GitHub & Open Source',
+    message: 'GitHub repositories, version control aur collaborative development ke bare mein seekha.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-012',
+    full_name: 'Laiba Hussain',
+    intern_id: 'ARS-2026-000012',
+    program: 'Backend Development with Supabase',
+    message: 'Supabase ke sath backend services aur database operations samajhne mein madad mili.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-013',
+    full_name: 'Mahnoor Raza',
+    intern_id: 'ARS-2026-000013',
+    program: 'AI Chatbot & RAG Development',
+    message: 'Chatbot development aur RAG concepts ko practically explore karne ka valuable experience raha.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-014',
+    full_name: 'Eman Farooq',
+    intern_id: 'ARS-2026-000014',
+    program: 'Software Testing & QA Automation',
+    message: 'Software testing techniques aur quality assurance ke importance ko practically samjha.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-015',
+    full_name: 'Dua Iqbal',
+    intern_id: 'ARS-2026-000015',
+    program: 'Flutter Development',
+    message: 'Flutter development aur mobile application structure ke bare mein practical knowledge mili.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-016',
+    full_name: 'Noor Fatima',
+    intern_id: 'ARS-2026-000016',
+    program: 'Python Automation',
+    message: 'Assignments ne meri problem-solving aur Python programming skills ko improve karne mein madad ki.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-017',
+    full_name: 'Sana Tariq',
+    intern_id: 'ARS-2026-000017',
+    program: 'Cyber Security',
+    message: 'Security fundamentals aur common online risks ke bare mein useful learning experience raha.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-018',
+    full_name: 'Alina Javed',
+    intern_id: 'ARS-2026-000018',
+    program: 'Web Development',
+    message: 'Web development workflow ko samajhne aur apni technical skills improve karne ka acha moka mila.',
+    rating: 5,
+    isSample: true,
+  },
+  {
+    id: 'sample-019',
+    full_name: 'Rabia Anwar',
     intern_id: 'ARS-2026-000019',
     program: 'Data Analytics',
-    message: 'I enjoyed learning how to organize information and use data to understand different problems.',
+    message: 'Data analysis ke basic concepts aur practical problem-solving par kaam karne ka experience mila.',
     rating: 5,
     isSample: true,
   },
   {
-    id: 'sample-20',
-    full_name: 'Ahmed Farooq',
+    id: 'sample-020',
+    full_name: 'Kinza Yousaf',
     intern_id: 'ARS-2026-000020',
-    program: 'Software Testing & QA Automation',
-    message: 'This learning experience introduced me to testing practices and the importance of reliable software.',
+    program: 'UI/UX Design',
+    message: 'User experience aur design decisions ko samajhne mein is learning experience ne madad ki.',
     rating: 5,
     isSample: true,
   },
@@ -198,318 +198,266 @@ const sampleReviews: Experience[] = [
 
 export default function ApprovedInternExperiences() {
   const [realReviews, setRealReviews] = useState<Experience[]>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
-
+  const [index, setIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const touchStartX = useRef<number | null>(null);
 
-  // Demo previews first, followed by approved real reviews.
-  const items = [...sampleReviews, ...realReviews];
+  const loadExperiences = useCallback(async () => {
+    setError('');
+
+    const { data, error: functionError } =
+      await supabase.functions.invoke('intern-experience', {
+        body: { action: 'public_list' },
+      });
+
+    if (functionError) {
+      console.error('Unable to load public intern experiences:', functionError);
+      setError('Approved student reviews are temporarily unavailable.');
+      setLoading(false);
+      return;
+    }
+
+    const reviews = Array.isArray(data?.reviews) ? data.reviews : [];
+
+    const normalized: Experience[] = reviews
+      .filter((review: any) =>
+        review?.id &&
+        review?.full_name &&
+        review?.intern_id &&
+        review?.message
+      )
+      .map((review: any) => ({
+        id: String(review.id),
+        full_name: String(review.full_name),
+        intern_id: String(review.intern_id),
+        program: review.program ? String(review.program) : null,
+        message: String(review.message),
+        rating: Math.min(5, Math.max(1, Number(review.rating) || 5)),
+        isSample: false,
+      }));
+
+    setRealReviews(normalized);
+    setIndex(0);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    let alive = true;
-    let isLoading = false;
-
-    const loadExperiences = async () => {
-      if (isLoading) return;
-      isLoading = true;
-
-      try {
-        const { data, error } = await supabase.functions.invoke(
-          'intern-experience',
-          {
-            body: {
-              action: 'public_list',
-            },
-          }
-        );
-
-        if (error) {
-          console.error('Could not load intern experiences:', error);
-          return;
-        }
-
-        if (!alive || !data?.success) return;
-
-        const reviews = Array.isArray(data.reviews)
-          ? data.reviews
-          : [];
-
-        const validReviews: Experience[] = reviews
-          .filter((review: Experience) =>
-            review &&
-            review.id &&
-            review.full_name &&
-            review.intern_id &&
-            review.message
-          )
-          .map((review: Experience) => ({
-            ...review,
-            rating: Math.max(
-              0,
-              Math.min(5, Math.round(Number(review.rating) || 5))
-            ),
-            isSample: false,
-          }));
-
-        // Remove duplicate intern IDs.
-        const uniqueReviews = Array.from(
-          new Map(
-            validReviews.map((review) => [
-              review.intern_id,
-              review,
-            ])
-          ).values()
-        );
-
-        // Sort real reviews by intern ID.
-        uniqueReviews.sort((a, b) =>
-          a.intern_id.localeCompare(b.intern_id, undefined, {
-            numeric: true,
-          })
-        );
-
-        if (alive) {
-          setRealReviews(uniqueReviews);
-        }
-      } catch (error) {
-        console.error('Unexpected review loading error:', error);
-      } finally {
-        isLoading = false;
-      }
-    };
-
     void loadExperiences();
-
-    const refreshTimer = window.setInterval(() => {
+    const refresh = window.setInterval(() => {
       void loadExperiences();
     }, 30000);
 
-    return () => {
-      alive = false;
-      window.clearInterval(refreshTimer);
-    };
-  }, []);
+    return () => window.clearInterval(refresh);
+  }, [loadExperiences]);
 
-  // Keep active slide valid when reviews refresh.
-  useEffect(() => {
-    if (activeIndex >= items.length) {
-      setActiveIndex(0);
-    }
-  }, [activeIndex, items.length]);
+  const items = [...sampleReviews, ...realReviews];
 
-  // Automatic slider.
+  const next = useCallback(() => {
+    setIndex((current) =>
+      items.length ? (current + 1) % items.length : 0
+    );
+  }, [items.length]);
+
+  const previous = useCallback(() => {
+    setIndex((current) =>
+      items.length ? (current - 1 + items.length) % items.length : 0
+    );
+  }, [items.length]);
+
   useEffect(() => {
-    if (items.length <= 1) return;
+    if (items.length < 2) return;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % items.length);
-    }, 5000);
+      setIndex((current) => (current + 1) % items.length);
+    }, 2000);
 
     return () => window.clearInterval(timer);
   }, [items.length]);
 
-  const previousReview = () => {
-    setActiveIndex((current) =>
-      current === 0 ? items.length - 1 : current - 1
-    );
-  };
-
-  const nextReview = () => {
-    setActiveIndex((current) =>
-      (current + 1) % items.length
-    );
-  };
-
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    touchStartX.current = event.touches[0].clientX;
-  };
-
-  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (touchStartX.current === null) return;
-
-    const difference =
-      touchStartX.current - event.changedTouches[0].clientX;
-
-    if (difference > 50) nextReview();
-    if (difference < -50) previousReview();
-
-    touchStartX.current = null;
-  };
-
-  if (!items.length) return null;
-
-  const current = items[activeIndex] || items[0];
-
-  const initials = current.full_name
-    ?.trim()
-    .charAt(0)
-    .toUpperCase() || 'I';
-
-  const rating = Math.max(
-    0,
-    Math.min(5, Math.round(Number(current.rating) || 5))
-  );
+  const current = items[index];
 
   return (
     <section
       id="intern-experiences"
-      // Transparent background inherits the website's existing gradient.
-      className="relative overflow-hidden bg-transparent py-20 sm:py-24"
+      className="relative overflow-hidden bg-transparent px-5 py-16 sm:py-20"
     >
-      <div className="relative mx-auto max-w-6xl px-5">
-
-        {/* Section Heading */}
-        <div className="mx-auto mb-14 max-w-3xl text-center">
-
-          <div className="mb-5 inline-flex items-center gap-3">
-            <span className="h-px w-10 bg-white/70" />
-            <span className="text-xs font-bold uppercase tracking-[0.3em] text-white">
-              ARSFAMTECH COMMUNITY
-            </span>
-            <span className="h-px w-10 bg-white/70" />
-          </div>
-
-          <h2 className="font-display text-4xl font-black uppercase leading-tight tracking-wide text-white sm:text-5xl md:text-6xl">
-            Student
-            <span className="mt-2 block">
-              Experiences
-            </span>
-          </h2>
-
-          <p className="mx-auto mt-6 max-w-xl text-sm font-medium leading-7 text-white sm:text-base">
-            Stories, achievements and experiences shared by our internship community.
-          </p>
-
-          <div className="mx-auto mt-7 h-1 w-20 rounded-full bg-white" />
-        </div>
-
-        {/* Review Slider */}
-        <div
-          className="mx-auto max-w-3xl"
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
-          {/* White Premium Review Card */}
-          <div
-            key={current.id}
-            className="experience-review-card relative min-h-[370px] overflow-hidden rounded-3xl border border-white/80 bg-white px-6 py-10 shadow-[0_24px_70px_rgba(0,0,0,0.22)] sm:px-12 sm:py-12"
-          >
-
-            {/* Green Top Accent */}
-            <div className="absolute inset-x-0 top-0 h-1.5 bg-[#355E3B]" />
-
-            {/* Demo Preview Label */}
-            {current.isSample && (
-              <div className="mb-5 flex justify-center">
-                <span className="rounded-full border border-[#D7E3D8] bg-[#F1F6F0] px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#355E3B]">
-                  Demo Preview
-                </span>
-              </div>
-            )}
-
-            {/* Yellow Rating Stars */}
-            <div className="mb-8 flex items-center justify-center gap-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <span
-                  key={star}
-                  className={`text-3xl ${
-                    star <= rating
-                      ? 'text-[#F4B400]'
-                      : 'text-[#D7E3D8]'
-                  }`}
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-
-            {/* Review Message */}
-            <div className="flex min-h-[125px] items-center justify-center">
-              <p className="whitespace-pre-wrap break-words text-center text-base font-medium leading-8 text-[#355E3B] sm:text-lg">
-                “{current.message}”
-              </p>
-            </div>
-
-            {/* Intern Information */}
-            <div className="mt-9 border-t border-[#D7E3D8] pt-7">
-              <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
-
-                {/* Initial Circle */}
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#355E3B] bg-[#355E3B] text-2xl font-black text-white">
-                  {initials}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-display text-lg font-extrabold text-[#24452A]">
-                    {current.full_name}
-                  </h3>
-
-                  <p className="mt-1 text-sm font-semibold text-[#355E3B]">
-                    {current.program || 'ARSFAMTECH Intern'}
-                  </p>
-
-                  <p className="mt-2 break-all text-xs font-bold tracking-wide text-[#355E3B]">
-                    Intern ID: {current.intern_id}
-                  </p>
-                </div>
-
-                <div className="hidden text-5xl font-black text-[#355E3B]/15 sm:block">
-                  ”
-                </div>
-
-              </div>
-            </div>
-          </div>
-
-          {/* Previous / Next Controls */}
-          {items.length > 1 && (
-            <div className="mt-9 flex items-center justify-center gap-8">
-
-              <button
-                type="button"
-                onClick={previousReview}
-                aria-label="Previous review"
-                className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#355E3B] text-3xl font-bold text-white shadow-lg transition-all duration-300 hover:bg-white hover:text-[#355E3B]"
-              >
-                ‹
-              </button>
-
-              <button
-                type="button"
-                onClick={nextReview}
-                aria-label="Next review"
-                className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#355E3B] text-3xl font-bold text-white shadow-lg transition-all duration-300 hover:bg-white hover:text-[#355E3B]"
-              >
-                ›
-              </button>
-
-            </div>
-          )}
-        </div>
-      </div>
-
       <style>{`
-        .experience-review-card {
-          animation: reviewFadeIn 450ms ease both;
+        #intern-experiences .experience-review-card {
+          border-radius: 28px !important;
+          box-shadow:
+            0 28px 65px rgba(15, 45, 25, 0.25),
+            0 10px 24px rgba(15, 45, 25, 0.12),
+            inset 0 1px 0 rgba(255,255,255,0.95) !important;
+          animation: experienceCardIn 450ms ease both;
         }
 
-        @keyframes reviewFadeIn {
+        #intern-experiences .experience-avatar {
+          border-radius: 999px !important;
+        }
+
+        #intern-experiences .experience-arrow {
+          border-radius: 999px !important;
+        }
+
+        @keyframes experienceCardIn {
           from {
             opacity: 0;
-            transform: translateY(12px);
+            transform: translateY(14px) scale(.985);
           }
           to {
             opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .experience-review-card {
-            animation: none;
+            transform: translateY(0) scale(1);
           }
         }
       `}</style>
+
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute left-[8%] top-10 h-52 w-52 rounded-full bg-white/10 blur-3xl" />
+        <div className="absolute bottom-0 right-[8%] h-64 w-64 rounded-full bg-[#DCEBDD]/15 blur-3xl" />
+      </div>
+
+      <div className="relative mx-auto max-w-5xl">
+        <div className="mb-10 text-center">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[.24em] text-white/75">
+            Student Experiences
+          </p>
+
+          <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            What Students Say About ARSFAMTECH
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-white/80 sm:text-base">
+            A look at learning experiences and feedback from our interns.
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="rounded-3xl border border-white/30 bg-white/15 px-6 py-12 text-center text-white backdrop-blur-md">
+            Loading student reviews...
+          </div>
+        ) : error && realReviews.length === 0 ? (
+          <div className="rounded-3xl border border-white/30 bg-white/15 px-6 py-12 text-center text-white backdrop-blur-md">
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void loadExperiences();
+              }}
+              className="mt-4 rounded-full border border-white/50 px-5 py-2 text-sm font-semibold hover:bg-white/10"
+            >
+              Try again
+            </button>
+          </div>
+        ) : !current ? (
+          <div className="rounded-3xl border border-white/30 bg-white/15 px-6 py-12 text-center text-white backdrop-blur-md">
+            Student experiences will appear here after approval.
+          </div>
+        ) : (
+          <>
+            <div
+              className="relative mx-auto max-w-3xl"
+              onTouchStart={(event) => {
+                touchStartX.current = event.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(event) => {
+                if (touchStartX.current === null) return;
+
+                const delta =
+                  (event.changedTouches[0]?.clientX ?? touchStartX.current) -
+                  touchStartX.current;
+
+                if (Math.abs(delta) > 45) {
+                  (delta < 0 ? next : previous)();
+                }
+
+                touchStartX.current = null;
+              }}
+            >
+              <div
+                key={current.id}
+                className="experience-review-card relative min-h-[370px] overflow-hidden border border-white/80 bg-gradient-to-br from-white via-[#F8FBF7] to-[#E8F1E7] px-6 py-10 sm:px-12 sm:py-12"
+              >
+                <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#A9C5AA]/20 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full bg-[#DCEBDD]/60 blur-2xl" />
+
+                <div className="relative">
+                  <div className="mb-6 flex justify-center">
+                    <div className="experience-avatar flex h-[76px] w-[76px] items-center justify-center border border-[#C9DCC9] bg-gradient-to-br from-[#355E3B] to-[#789879] text-3xl font-extrabold text-white shadow-[0_10px_22px_rgba(53,94,59,0.25)]">
+                      {(current.full_name || 'I').trim().charAt(0).toUpperCase()}
+                    </div>
+                  </div>
+
+                  <h3 className="mb-2 text-center text-2xl font-extrabold tracking-tight text-[#24452A] sm:text-3xl">
+                    {current.full_name}
+                  </h3>
+
+                  {current.isSample && (
+                    <p className="mb-4 text-center text-[10px] font-semibold uppercase tracking-[.16em] text-[#718A72]">
+                      Illustrative preview
+                    </p>
+                  )}
+
+                  <div
+                    className="mb-6 flex items-center justify-center gap-1 text-[#E6AD32]"
+                    aria-label={`${current.rating} out of 5 stars`}
+                  >
+                    {Array.from({ length: 5 }).map((_, starIndex) => (
+                      <Star
+                        key={starIndex}
+                        size={20}
+                        fill={starIndex < current.rating ? 'currentColor' : 'none'}
+                        strokeWidth={1.8}
+                      />
+                    ))}
+                  </div>
+
+                  <p className="mx-auto max-w-2xl text-center text-base font-medium leading-8 text-[#355E3B] sm:text-lg">
+                    “{current.message}”
+                  </p>
+
+                  <div className="mt-8 flex flex-col items-center text-center">
+                    <span className="mb-2 rounded-full border border-[#D4E2D3] bg-[#EDF4EC] px-4 py-1.5 text-xs font-bold text-[#355E3B]">
+                      {current.program || 'ARSFAMTECH Intern'}
+                    </span>
+
+                    <p className="text-xs font-bold tracking-wide text-[#718A72]">
+                      {current.intern_id}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {items.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={previous}
+                    aria-label="Previous review"
+                    className="experience-arrow absolute left-2 top-1/2 -translate-y-1/2 border border-white/50 bg-[#24452A]/90 p-3 text-white shadow-xl transition hover:scale-110 hover:bg-[#183D27] sm:-left-16"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={next}
+                    aria-label="Next review"
+                    className="experience-arrow absolute right-2 top-1/2 -translate-y-1/2 border border-white/50 bg-[#24452A]/90 p-3 text-white shadow-xl transition hover:scale-110 hover:bg-[#183D27] sm:-right-16"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <p className="mt-7 text-center text-xs font-semibold tracking-wider text-white/75">
+              {index + 1} / {items.length}
+            </p>
+          </>
+        )}
+      </div>
     </section>
   );
 }
