@@ -636,7 +636,7 @@ export default function InternDashboard({
     if (!window.confirm('Delete your experience message permanently?')) return;
     setExperienceBusy(true); setExperienceError(''); setExperienceNotice('');
     try {
-      const { data, error } = await supabase.functions.invoke('intern-experiences', {
+      const { data, error } = await supabase.functions.invoke('intern-experience', {
         body: { action: 'delete_own', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
       });
       if (error) throw error;
