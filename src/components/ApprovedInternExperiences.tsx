@@ -320,9 +320,9 @@ export default function ApprovedInternExperiences() {
 
       <div className="relative mx-auto max-w-5xl">
         <div className="mb-10 text-center">
-          <p className="mb-4 text-sm font-extrabold uppercase tracking-[.35em] text-white drop-shadow-lg sm:text-base">
-            Student Experiences
-          </p>
+         <p className="mb-4 text-3xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-4xl">
+  Student Experiences
+</p>
 
           <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             What Students Say About ARSFAMTECH
