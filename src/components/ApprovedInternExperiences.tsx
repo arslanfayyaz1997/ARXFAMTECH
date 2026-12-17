@@ -14,6 +14,7 @@ type Experience = {
 export default function ApprovedInternExperiences() {
   const [items, setItems] = useState<Experience[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -22,7 +23,11 @@ export default function ApprovedInternExperiences() {
     const loadExperiences = async () => {
       const { data, error } = await supabase.functions.invoke(
         'intern-experience',
-        { body: { action: 'public_list' } }
+        {
+          body: {
+            action: 'public_list',
+          },
+        }
       );
 
       if (error) {
@@ -31,7 +36,11 @@ export default function ApprovedInternExperiences() {
       }
 
       if (alive && data?.success) {
-        setItems(data.reviews || []);
+        const reviews = Array.isArray(data.reviews)
+          ? data.reviews
+          : [];
+
+        setItems(reviews);
       }
     };
 
@@ -46,60 +55,81 @@ export default function ApprovedInternExperiences() {
     if (items.length <= 1) return;
 
     const timer = window.setInterval(() => {
-      setActiveIndex(current => (current + 1) % items.length);
+      setActiveIndex((current) => (current + 1) % items.length);
     }, 5000);
 
     return () => window.clearInterval(timer);
   }, [items.length]);
 
-  if (!items.length) return null;
-
-  const current = items[activeIndex];
-
-  const previous = () => {
-    setActiveIndex(index => (index - 1 + items.length) % items.length);
+  const previousReview = () => {
+    setActiveIndex((current) =>
+      current === 0 ? items.length - 1 : current - 1
+    );
   };
 
-  const next = () => {
-    setActiveIndex(index => (index + 1) % items.length);
+  const nextReview = () => {
+    setActiveIndex((current) =>
+      (current + 1) % items.length
+    );
   };
 
-  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchStart = (event: React.TouchEvent) => {
     touchStartX.current = event.touches[0].clientX;
   };
 
-  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchEnd = (event: React.TouchEvent) => {
     if (touchStartX.current === null) return;
 
-    const difference = event.changedTouches[0].clientX - touchStartX.current;
+    const difference =
+      touchStartX.current - event.changedTouches[0].clientX;
 
-    if (difference < -45) next();
-    if (difference > 45) previous();
+    if (difference > 50) nextReview();
+    if (difference < -50) previousReview();
 
     touchStartX.current = null;
   };
 
+  if (!items.length) return null;
+
+  const current = items[activeIndex];
+
+  const initials = current.full_name
+    ?.trim()
+    .charAt(0)
+    .toUpperCase() || 'I';
+
+  const rating = Math.max(
+    0,
+    Math.min(5, Math.round(Number(current.rating) || 5))
+  );
+
   return (
     <section
       id="intern-experiences"
-      className="relative overflow-hidden bg-[#141414] py-20 text-white sm:py-24"
+      className="relative overflow-hidden bg-[#141414] py-20 sm:py-24"
     >
-      <div className="mx-auto max-w-6xl px-5">
+      <div className="relative mx-auto max-w-6xl px-5">
 
         {/* Section Heading */}
-        <div className="mb-12 text-center">
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.35em] text-[#55D638]">
-            Testimonials
-          </p>
+        <div className="mx-auto mb-14 max-w-3xl text-center">
 
-          <h2 className="font-display text-3xl font-black uppercase tracking-tight text-white sm:text-4xl md:text-5xl">
-            What Students Say About ARSFAMTECH
+          <span className="inline-block border border-[#55D638]/30 bg-[#55D638]/10 px-5 py-2 text-[10px] font-extrabold uppercase tracking-[0.25em] text-[#55D638]">
+            STUDENT EXPERIENCES
+          </span>
+
+          <h2 className="mt-6 font-display text-3xl font-black uppercase leading-tight tracking-wide text-white sm:text-4xl md:text-5xl">
+            What Students Say About{' '}
+            <span className="text-[#55D638]">
+              ARSFAMTECH
+            </span>
           </h2>
 
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[#A6A6A6] sm:text-base">
-            Real experiences and stories shared by students who have been
-            part of the ARSFAMTECH internship community.
+          <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#A3A3A3] sm:text-base">
+            Real experiences and honest feedback from our
+            internship community.
           </p>
+
+          <div className="mx-auto mt-7 h-1 w-20 bg-[#55D638]" />
         </div>
 
         {/* Review Slider */}
@@ -109,71 +139,85 @@ export default function ApprovedInternExperiences() {
           onTouchEnd={handleTouchEnd}
         >
           <article
-            className="border border-[#353535] bg-[#1C1C1C] px-6 py-9 shadow-2xl transition-all duration-500 sm:px-12 sm:py-12"
+            key={current.id}
+            className="experience-review-card relative min-h-[340px] border border-[#333333] bg-[#202020] px-6 py-9 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:px-10 sm:py-11"
           >
-            {/* Initial + Review */}
-            <div className="flex flex-col items-center text-center">
 
-              <div
-                className="mb-7 flex h-20 w-20 shrink-0 items-center justify-center border border-[#55D638]/40 bg-[#242424] text-3xl font-black uppercase text-[#55D638]"
-                style={{ borderRadius: '50%' }}
-              >
-                {current.full_name?.trim()?.charAt(0) || 'I'}
-              </div>
+            {/* Top Accent */}
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#55D638] via-[#8BEE75] to-[#55D638]" />
 
-              <div className="mb-5 flex items-center justify-center gap-1">
-                {Array.from({ length: 5 }, (_, index) => (
-                  <svg
-                    key={index}
-                    viewBox="0 0 24 24"
-                    className={`h-5 w-5 ${
-                      index < Math.min(5, Math.max(0, current.rating || 0))
-                        ? 'fill-[#55D638]'
-                        : 'fill-[#484848]'
-                    }`}
-                  >
-                    <path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z" />
-                  </svg>
-                ))}
-              </div>
+            {/* Rating */}
+            <div className="mb-7 flex items-center justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <span
+                  key={star}
+                  className={`text-2xl ${
+                    star <= rating
+                      ? 'text-[#55D638]'
+                      : 'text-[#555555]'
+                  }`}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
 
-              <p className="mb-8 max-w-2xl whitespace-pre-wrap break-words text-base leading-8 text-[#D0D0D0] sm:text-lg">
+            {/* Review Message */}
+            <div className="flex min-h-[125px] items-center justify-center">
+              <p className="whitespace-pre-wrap break-words text-center text-base font-medium leading-8 text-[#E5E5E5] sm:text-lg">
                 “{current.message}”
               </p>
+            </div>
 
-              <div className="h-px w-full max-w-sm bg-[#383838]" />
+            {/* Intern Information */}
+            <div className="mt-9 border-t border-[#3A3A3A] pt-7">
 
-              {/* Intern Details */}
-              <div className="mt-7">
-                <h3 className="text-xl font-extrabold text-white">
-                  {current.full_name}
-                </h3>
+              <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
 
-                <p className="mt-2 text-sm font-semibold text-[#55D638]">
-                  {current.program || 'ARSFAMTECH Intern'}
-                </p>
+                {/* First Alphabet Circle */}
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#55D638] bg-[#292929] text-2xl font-black text-[#55D638] shadow-[0_0_20px_rgba(85,214,56,0.12)]">
+                  {initials}
+                </div>
 
-                <p className="mt-2 text-xs font-medium tracking-wider text-[#999999]">
-                  Intern ID: {current.intern_id}
-                </p>
+                <div className="min-w-0 flex-1">
+
+                  <h3 className="font-display text-lg font-extrabold text-white">
+                    {current.full_name}
+                  </h3>
+
+                  <p className="mt-1 text-sm font-semibold text-[#55D638]">
+                    {current.program || 'ARSFAMTECH Intern'}
+                  </p>
+
+                  <p className="mt-1 text-xs font-medium tracking-wide text-[#999999]">
+                    Intern ID: {current.intern_id}
+                  </p>
+
+                </div>
+
+                <div className="hidden text-4xl font-black text-[#55D638]/20 sm:block">
+                  ”
+                </div>
+
               </div>
             </div>
+
           </article>
 
           {/* Slider Controls */}
           {items.length > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-7">
+            <div className="mt-9 flex items-center justify-center gap-7">
+
               <button
                 type="button"
-                onClick={previous}
+                onClick={previousReview}
                 aria-label="Previous review"
-                className="flex h-11 w-11 items-center justify-center border border-[#555555] text-white transition hover:border-[#55D638] hover:text-[#55D638]"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[#555555] text-2xl text-white transition-all duration-300 hover:border-[#55D638] hover:bg-[#55D638] hover:text-black"
               >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M15 18l-6-6 6-6" />
-                </svg>
+                ‹
               </button>
 
+              {/* Navigation Dots */}
               <div className="flex items-center gap-2">
                 {items.map((item, index) => (
                   <button
@@ -181,10 +225,11 @@ export default function ApprovedInternExperiences() {
                     type="button"
                     onClick={() => setActiveIndex(index)}
                     aria-label={`Go to review ${index + 1}`}
-                    className={`h-2 transition-all duration-300 ${
+                    aria-current={activeIndex === index}
+                    className={`h-2.5 rounded-full transition-all duration-300 ${
                       activeIndex === index
-                        ? 'w-7 bg-[#55D638]'
-                        : 'w-2 bg-[#626262] hover:bg-[#55D638]'
+                        ? 'w-8 bg-[#55D638]'
+                        : 'w-2.5 bg-[#666666] hover:bg-[#55D638]'
                     }`}
                   />
                 ))}
@@ -192,22 +237,51 @@ export default function ApprovedInternExperiences() {
 
               <button
                 type="button"
-                onClick={next}
+                onClick={nextReview}
                 aria-label="Next review"
-                className="flex h-11 w-11 items-center justify-center border border-[#555555] text-white transition hover:border-[#55D638] hover:text-[#55D638]"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[#555555] text-2xl text-white transition-all duration-300 hover:border-[#55D638] hover:bg-[#55D638] hover:text-black"
               >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M9 18l6-6-6-6" />
-                </svg>
+                ›
               </button>
+
             </div>
           )}
+
+          {/* Counter */}
+          <p className="mt-5 text-center text-xs font-semibold tracking-[0.15em] text-[#888888]">
+            {String(activeIndex + 1).padStart(2, '0')}
+            {' / '}
+            {String(items.length).padStart(2, '0')}
+            {' '} STUDENT EXPERIENCES
+          </p>
+
         </div>
 
-        <p className="mt-10 text-center text-xs tracking-wider text-[#777777]">
-          SHARED BY THE ARSFAMTECH INTERNSHIP COMMUNITY
-        </p>
       </div>
+
+      <style>{`
+        .experience-review-card {
+          animation: reviewFadeIn 450ms ease both;
+        }
+
+        @keyframes reviewFadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(12px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .experience-review-card {
+            animation: none;
+          }
+        }
+      `}</style>
+
     </section>
   );
 }
