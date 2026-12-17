@@ -590,7 +590,45 @@ export default function InternDashboard({
       if (!data?.success) throw new Error(data?.error || 'Your experience could not be saved.');
       setExperienceRecord(data.experience);
       setExperienceNotice('Your message has been submitted to the ARSFAMTECH team for review.');
-    } catch (e: any) { setExperienceError(e?.message || 'Your message could not be submitted.'); }
+    } catch (e: any) {
+      console.error('Experience submission error:', e);
+
+      let errorMessage = e?.message || 'Your message could not be submitted.';
+      const response = e?.context;
+
+      // Supabase FunctionsHttpError exposes the server Response as `context`.
+      // Read its body so validation/auth/database errors are visible instead
+      // of showing only the generic Edge Function message.
+      if (response && typeof response.clone === 'function') {
+        try {
+          const responseText = await response.clone().text();
+          if (responseText) {
+            try {
+              const payload = JSON.parse(responseText);
+              errorMessage = payload.error || payload.message || responseText;
+              if (payload.stage) errorMessage += ` (Stage: ${payload.stage})`;
+              if (payload.code) errorMessage += ` (Code: ${payload.code})`;
+              if (payload.details) errorMessage += ` — ${payload.details}`;
+            } catch {
+              errorMessage = responseText;
+            }
+          }
+          errorMessage = `HTTP ${response.status}: ${errorMessage}`;
+        } catch (readError) {
+          console.error('Could not read experience error response:', readError);
+        }
+      } else if (
+        e?.name === 'FunctionsFetchError' ||
+        /failed to send a request/i.test(errorMessage)
+      ) {
+        // A fetch/preflight failure happens before the Edge Function handler,
+        // so it may produce no function invocation log at all.
+        errorMessage =
+          'The browser could not reach the intern-experiences function. This is usually a deployment, URL, network, or CORS/OPTIONS preflight issue (the function may not receive the request). Check the Network tab for the OPTIONS request status.';
+      }
+
+      setExperienceError(errorMessage);
+    }
     finally { setExperienceBusy(false); }
   };
 
