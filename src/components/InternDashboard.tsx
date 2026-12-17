@@ -1383,7 +1383,7 @@ export default function InternDashboard({
     setMcqMessage('');
     try {
       const { data, error } = await supabase.functions.invoke('generate-mcqs', {
-        body: { action: 'start' },
+        body: { action: 'start', application_id: intern.application_id },
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || data?.message || 'The MCQ assessment could not be prepared.');
@@ -1416,7 +1416,7 @@ export default function InternDashboard({
     setMcqMessage('');
     try {
       const { data, error } = await supabase.functions.invoke('generate-mcqs', {
-        body: { action: 'submit', attempt_id: mcqAttemptId, answers: mcqAnswers },
+        body: { action: 'submit', application_id: intern.application_id, attempt_id: mcqAttemptId, answers: mcqAnswers },
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || data?.message || 'Your test could not be submitted.');
