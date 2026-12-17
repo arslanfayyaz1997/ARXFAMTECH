@@ -256,6 +256,29 @@ export default function AdminDashboard({ onBack }: Props) {
     }
   };
 
+  const deleteExperience = async (experience: InternExperience) => {
+    if (!window.confirm(`Kya aap ${experience.full_name} ka review permanently delete karna chahte hain? Yeh action undo nahi ho sakta.`)) return;
+
+    setBusyId(experience.id); setError(''); setMessage('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('intern-experience', {
+        body: { action: 'admin_delete', review_id: experience.id },
+      });
+
+      if (invokeError) throw invokeError;
+      if (data?.success !== true || data?.error) {
+        throw new Error(data?.error || 'Review delete nahi ho saka.');
+      }
+
+      setMessage('Review permanently delete ho gaya.');
+      await loadData();
+    } catch (e: any) {
+      setError(e?.message || 'Review delete nahi ho saka.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const reviewPayment = async (payment: Payment, decision: 'approved' | 'rejected') => {
     if (!payment.proof_file_path) { setError('Payment proof file missing hai.'); return; }
     const notes = decision === 'rejected' ? window.prompt('Payment reject karne ki wajah / correction note likhein:') : 'Payment proof verified and approved by ARSFAMTECH.';
@@ -354,7 +377,16 @@ export default function AdminDashboard({ onBack }: Props) {
                 <button disabled={busyId === experience.id} onClick={() => void reviewExperience(experience, 'rejected')} className="border border-rose-300 px-3 py-2 text-[11px] font-bold text-rose-700 disabled:opacity-50">Reject Review</button>
                 <button disabled={busyId === experience.id} onClick={() => void reviewExperience(experience, 'approved')} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === experience.id ? 'Please wait…' : 'Approve for Home Page'}</button>
               </div>}
-              {experience.status === 'approved' && <p className="mt-2 text-right text-[10px] font-bold text-emerald-700">{experience.consent_public ? 'Approved — visible on Home Page' : 'Approved — not public (permission not granted)'}</p>}
+              {experience.status === 'approved' && <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold text-emerald-700">{experience.consent_public ? 'Approved — visible on Home Page' : 'Approved — not public (permission not granted)'}</p>
+                <button
+                  disabled={busyId === experience.id}
+                  onClick={() => void deleteExperience(experience)}
+                  className="border border-rose-300 px-3 py-2 text-[11px] font-bold text-rose-700 disabled:opacity-50"
+                >
+                  {busyId === experience.id ? 'Deleting…' : 'Delete Review'}
+                </button>
+              </div>}
             </div>}
           </article>;
         })}</div>}
