@@ -12,7 +12,7 @@ type Experience = {
   isSample?: boolean;
 };
 
-// Demo content only. These are not genuine intern testimonials.
+// Demo reviews for preview only. These are not genuine testimonials.
 const sampleReviews: Experience[] = [
   {
     id: 'sample-01',
@@ -202,73 +202,85 @@ export default function ApprovedInternExperiences() {
 
   const touchStartX = useRef<number | null>(null);
 
-  // Samples always appear first; actual approved reviews follow them.
+  // Demo reviews appear first; approved real reviews follow.
   const items = [...sampleReviews, ...realReviews];
 
   useEffect(() => {
     let alive = true;
+    let isLoading = false;
 
     const loadExperiences = async () => {
-      const { data, error } = await supabase.functions.invoke(
-        'intern-experience',
-        {
-          body: {
-            action: 'public_list',
-          },
+      if (isLoading) return;
+      isLoading = true;
+
+      try {
+        const { data, error } = await supabase.functions.invoke(
+          'intern-experience',
+          {
+            body: {
+              action: 'public_list',
+            },
+          }
+        );
+
+        if (error) {
+          console.error('Could not load intern experiences:', error);
+          return;
         }
-      );
 
-      if (error) {
-        console.error('Could not load intern experiences:', error);
-        return;
+        if (!alive || !data?.success) return;
+
+        const reviews = Array.isArray(data.reviews)
+          ? data.reviews
+          : [];
+
+        const validReviews: Experience[] = reviews
+          .filter((review: Experience) =>
+            review &&
+            review.id &&
+            review.full_name &&
+            review.intern_id &&
+            review.message
+          )
+          .map((review: Experience) => ({
+            ...review,
+            rating: Math.max(
+              0,
+              Math.min(5, Math.round(Number(review.rating) || 5))
+            ),
+            isSample: false,
+          }));
+
+        // Remove duplicate intern IDs.
+        const uniqueReviews = Array.from(
+          new Map(
+            validReviews.map((review) => [
+              review.intern_id,
+              review,
+            ])
+          ).values()
+        );
+
+        // Sort real reviews by intern ID.
+        uniqueReviews.sort((a, b) =>
+          a.intern_id.localeCompare(b.intern_id, undefined, {
+            numeric: true,
+          })
+        );
+
+        if (alive) {
+          setRealReviews(uniqueReviews);
+        }
+      } catch (error) {
+        console.error('Unexpected review loading error:', error);
+      } finally {
+        isLoading = false;
       }
-
-      if (!alive || !data?.success) return;
-
-      const reviews = Array.isArray(data.reviews)
-        ? data.reviews
-        : [];
-
-      const validReviews: Experience[] = reviews
-        .filter((review: Experience) =>
-          review &&
-          review.id &&
-          review.full_name &&
-          review.intern_id &&
-          review.message
-        )
-        .map((review: Experience) => ({
-          ...review,
-          rating: Math.max(
-            0,
-            Math.min(5, Math.round(Number(review.rating) || 5))
-          ),
-          isSample: false,
-        }));
-
-      // Avoid duplicate intern IDs in the public reviews.
-      const uniqueReviews = Array.from(
-        new Map(
-          validReviews.map((review) => [
-            review.intern_id,
-            review,
-          ])
-        ).values()
-      );
-
-      // Keep real reviews in ascending intern ID order.
-      uniqueReviews.sort((a, b) =>
-        a.intern_id.localeCompare(b.intern_id, undefined, {
-          numeric: true,
-        })
-      );
-
-      setRealReviews(uniqueReviews);
     };
 
     void loadExperiences();
 
-    // Refresh approved reviews so newly approved submissions appear.
+    // Automatically refresh approved reviews every 30 seconds.
     const refreshTimer = window.setInterval(() => {
       void loadExperiences();
     }, 30000);
@@ -279,12 +291,14 @@ export default function ApprovedInternExperiences() {
     };
   }, []);
 
+  // Keep the active slide valid when reviews are refreshed.
   useEffect(() => {
     if (activeIndex >= items.length) {
       setActiveIndex(0);
     }
   }, [activeIndex, items.length]);
 
+  // Automatic slider.
   useEffect(() => {
     if (items.length <= 1) return;
 
@@ -340,31 +354,34 @@ export default function ApprovedInternExperiences() {
   return (
     <section
       id="intern-experiences"
-      className="relative overflow-hidden bg-[#173B2A] py-20 sm:py-24"
+      className="relative overflow-hidden bg-gradient-to-b from-[#355E3B] via-[#355E3B] to-[#F1F6F0] py-20 sm:py-24"
     >
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#214F37] via-[#173B2A] to-[#102D20]" />
-
       <div className="relative mx-auto max-w-6xl px-5">
 
-        {/* Section Heading */}
+        {/* Premium Section Heading */}
         <div className="mx-auto mb-14 max-w-3xl text-center">
 
-          <span className="inline-block border border-[#8BEE75]/40 bg-[#8BEE75]/10 px-5 py-2 text-[10px] font-extrabold uppercase tracking-[0.25em] text-[#8BEE75]">
-            STUDENT EXPERIENCES
-          </span>
+          <div className="mb-5 inline-flex items-center gap-3">
+            <span className="h-px w-10 bg-white/70" />
+            <span className="text-xs font-bold uppercase tracking-[0.3em] text-white">
+              ARSFAMTECH COMMUNITY
+            </span>
+            <span className="h-px w-10 bg-white/70" />
+          </div>
 
-          <h2 className="mt-6 font-display text-3xl font-black uppercase leading-tight tracking-wide text-white sm:text-4xl md:text-5xl">
-            What Students Say About{' '}
-            <span className="text-[#8BEE75]">
-              ARSFAMTECH
+          <h2 className="font-display text-4xl font-black uppercase leading-tight tracking-wide text-white sm:text-5xl md:text-6xl">
+            Student
+            <span className="mt-2 block">
+              Experiences
             </span>
           </h2>
 
-          <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
-            Experiences and feedback from our internship community.
+          <p className="mx-auto mt-6 max-w-xl text-sm font-medium leading-7 text-white sm:text-base">
+            Stories, achievements and experiences shared by our internship community.
           </p>
 
-          <div className="mx-auto mt-7 h-1 w-20 bg-[#8BEE75]" />
+          <div className="mx-auto mt-7 h-1 w-20 rounded-full bg-white" />
+
         </div>
 
         {/* Review Slider */}
@@ -375,34 +392,21 @@ export default function ApprovedInternExperiences() {
         >
           <article
             key={current.id}
-            className="experience-review-card relative min-h-[360px] border border-white/15 bg-[#214A35] px-6 py-9 shadow-[0_20px_60px_rgba(0,0,0,0.25)] sm:px-10 sm:py-11"
+            className="experience-review-card relative min-h-[350px] overflow-hidden rounded-2xl border border-white/30 bg-[#355E3B] px-6 py-10 shadow-[0_25px_65px_rgba(0,0,0,0.22)] sm:px-12 sm:py-12"
           >
 
-            {/* Top Accent */}
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#55D638] via-[#B2F59F] to-[#55D638]" />
+            {/* White Top Accent */}
+            <div className="absolute inset-x-0 top-0 h-1 bg-white" />
 
-            {/* Sample / Approved Label */}
-            <div className="mb-5 flex justify-center">
-              {current.isSample ? (
-                <span className="border border-amber-300/40 bg-amber-300/10 px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-amber-200">
-                  Sample Review
-                </span>
-              ) : (
-                <span className="border border-[#8BEE75]/30 bg-[#8BEE75]/10 px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#8BEE75]">
-                  Approved Intern Review
-                </span>
-              )}
-            </div>
-
-            {/* Rating */}
-            <div className="mb-7 flex items-center justify-center gap-2">
+            {/* Yellow Rating Stars */}
+            <div className="mb-8 flex items-center justify-center gap-2">
               {[1, 2, 3, 4, 5].map((star) => (
                 <span
                   key={star}
-                  className={`text-2xl ${
+                  className={`text-3xl ${
                     star <= rating
-                      ? 'text-[#8BEE75]'
-                      : 'text-white/25'
+                      ? 'text-[#FFD700]'
+                      : 'text-white/40'
                   }`}
                 >
                   ★
@@ -412,18 +416,18 @@ export default function ApprovedInternExperiences() {
 
             {/* Review Message */}
             <div className="flex min-h-[125px] items-center justify-center">
-              <p className="whitespace-pre-wrap break-words text-center text-base font-medium leading-8 text-white/90 sm:text-lg">
+              <p className="whitespace-pre-wrap break-words text-center text-base font-medium leading-8 text-white sm:text-lg">
                 “{current.message}”
               </p>
             </div>
 
             {/* Intern Information */}
-            <div className="mt-9 border-t border-white/15 pt-7">
+            <div className="mt-9 border-t border-white/30 pt-7">
 
               <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
 
-                {/* First Alphabet Circle */}
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#8BEE75] bg-[#173B2A] text-2xl font-black text-[#8BEE75] shadow-[0_0_20px_rgba(139,238,117,0.12)]">
+                {/* Initial Circle */}
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-white bg-white/10 text-2xl font-black text-white">
                   {initials}
                 </div>
 
@@ -433,17 +437,17 @@ export default function ApprovedInternExperiences() {
                     {current.full_name}
                   </h3>
 
-                  <p className="mt-1 text-sm font-semibold text-[#8BEE75]">
+                  <p className="mt-1 text-sm font-semibold text-white">
                     {current.program || 'ARSFAMTECH Intern'}
                   </p>
 
-                  <p className="mt-1 text-xs font-medium tracking-wide text-white/60">
+                  <p className="mt-1 text-xs font-medium tracking-wide text-white">
                     Intern ID: {current.intern_id}
                   </p>
 
                 </div>
 
-                <div className="hidden text-4xl font-black text-[#8BEE75]/25 sm:block">
+                <div className="hidden text-5xl font-black text-white/30 sm:block">
                   ”
                 </div>
 
@@ -452,56 +456,30 @@ export default function ApprovedInternExperiences() {
 
           </article>
 
-          {/* Slider Controls */}
+          {/* White Arrow Controls Only */}
           {items.length > 1 && (
-            <div className="mt-9 flex items-center justify-center gap-7">
+            <div className="mt-9 flex items-center justify-center gap-8">
 
               <button
                 type="button"
                 onClick={previousReview}
                 aria-label="Previous review"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 text-2xl text-white transition-all duration-300 hover:border-[#8BEE75] hover:bg-[#8BEE75] hover:text-[#173B2A]"
+                className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#355E3B] text-3xl font-bold text-white transition-all duration-300 hover:bg-white hover:text-[#355E3B]"
               >
                 ‹
               </button>
-
-              {/* Navigation Dots */}
-              <div className="flex max-w-[65%] items-center justify-center gap-2 overflow-hidden">
-                {items.map((item, index) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveIndex(index)}
-                    aria-label={`Go to review ${index + 1}`}
-                    aria-current={activeIndex === index}
-                    className={`h-2.5 shrink-0 rounded-full transition-all duration-300 ${
-                      activeIndex === index
-                        ? 'w-8 bg-[#8BEE75]'
-                        : 'w-2.5 bg-white/40 hover:bg-[#8BEE75]'
-                    }`}
-                  />
-                ))}
-              </div>
 
               <button
                 type="button"
                 onClick={nextReview}
                 aria-label="Next review"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 text-2xl text-white transition-all duration-300 hover:border-[#8BEE75] hover:bg-[#8BEE75] hover:text-[#173B2A]"
+                className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#355E3B] text-3xl font-bold text-white transition-all duration-300 hover:bg-white hover:text-[#355E3B]"
               >
                 ›
               </button>
 
             </div>
           )}
-
-          {/* Counter */}
-          <p className="mt-5 text-center text-xs font-semibold tracking-[0.15em] text-white/60">
-            {String(activeIndex + 1).padStart(2, '0')}
-            {' / '}
-            {String(items.length).padStart(2, '0')}
-            {' '} STUDENT EXPERIENCES
-          </p>
 
         </div>
 
