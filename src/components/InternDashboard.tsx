@@ -570,6 +570,7 @@ export default function InternDashboard({
           setExperienceRecord(data.experience);
           setExperienceMessage(data.experience.message || '');
           setExperienceConsent(Boolean(data.experience.consent_public));
+          setExperienceRating(data.experience.rating || 5);
         }
       } catch (e) { console.error('Experience could not be loaded:', e); }
     };
