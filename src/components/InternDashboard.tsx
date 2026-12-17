@@ -536,6 +536,7 @@ export default function InternDashboard({
   const [experienceBusy, setExperienceBusy] = useState(false);
   const [experienceNotice, setExperienceNotice] = useState('');
   const [experienceError, setExperienceError] = useState('');
+  const [experienceLoading, setExperienceLoading] = useState(false);
   const [showGraduationCelebration, setShowGraduationCelebration] = useState(false);
 
   useEffect(() => {
@@ -559,23 +560,50 @@ export default function InternDashboard({
 
   useEffect(() => {
     if (activeTab !== 'certificate') return;
+
     let cancelled = false;
+
+    // Clear any previous intern's review before requesting the current intern's data.
+    setExperienceRecord(null);
+    setExperienceMessage('');
+    setExperienceConsent(false);
+    setExperienceRating(5);
+    setExperienceNotice('');
+    setExperienceError('');
+    setExperienceLoading(true);
+
     const loadExperience = async () => {
       try {
         const { data, error } = await supabase.functions.invoke('intern-experience', {
-          body: { action: 'get_own', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
+          body: {
+            action: 'get_own',
+            application_id: intern.application_id,
+            email: intern.email,
+            intern_id: intern.intern_id,
+          },
         });
+
         if (error) throw error;
-        if (!cancelled && data?.success && data?.experience) {
+        if (cancelled) return;
+
+        if (data?.success && data?.experience) {
           setExperienceRecord(data.experience);
           setExperienceMessage(data.experience.message || '');
           setExperienceConsent(Boolean(data.experience.consent_public));
           setExperienceRating(data.experience.rating || 5);
         }
-      } catch (e) { console.error('Experience could not be loaded:', e); }
+      } catch (e) {
+        if (!cancelled) console.error('Experience could not be loaded:', e);
+      } finally {
+        if (!cancelled) setExperienceLoading(false);
+      }
     };
+
     void loadExperience();
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeTab, intern.application_id, intern.email, intern.intern_id]);
 
   const submitExperience = async (event: FormEvent<HTMLFormElement>) => {
@@ -653,6 +681,13 @@ export default function InternDashboard({
   const loadDashboard = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
+
+    // Do not leave a previous intern's certificate details visible during a fresh load.
+    setPayment(null);
+    setCertificate(null);
+    setCertificatePreviewUrl(null);
+    setCertificatePreviewStatus('idle');
+    setCertificatePreviewError('');
 
     setLoadError('');
 
@@ -2283,6 +2318,15 @@ export default function InternDashboard({
   };
 
   const renderCertificate = () => {
+    if (loading || refreshing) {
+      return (
+        <div className="flex min-h-64 items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">
+          <RefreshCw size={18} className="animate-spin" />
+          Loading your latest certificate information...
+        </div>
+      );
+    }
+
     const paymentApproved = (payment?.status || '').toLowerCase() === 'approved';
     const credentialId = certificate?.certificate_id || intern.intern_id;
     const credentialName = `${certificate?.internship_track || program} Internship Certificate`;
@@ -2358,6 +2402,12 @@ export default function InternDashboard({
                         <p className="mt-1 text-sm leading-6 text-slate-600">Your feedback helps us create a better learning experience for every intern.</p>
                       </div>
                     </div>
+                    {experienceLoading ? (
+                      <p className="flex items-center gap-2 text-sm text-slate-500" role="status">
+                        <RefreshCw size={16} className="animate-spin" />
+                        Loading your experience...
+                      </p>
+                    ) : (
                     <form onSubmit={submitExperience} className="space-y-5">
                       <fieldset>
                         <legend className="mb-2 text-sm font-bold text-slate-800">Rate your experience</legend>
@@ -2389,6 +2439,7 @@ export default function InternDashboard({
                       </div>
                       <p className="flex items-center gap-2 text-xs text-slate-500"><ShieldCheck size={14} className="text-[#64816A]" /> Reviews are checked by our team and published only after admin approval.</p>
                     </form>
+                    )}
                   </div>
                 </div>
               </div>
