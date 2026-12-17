@@ -562,7 +562,7 @@ export default function InternDashboard({
     let cancelled = false;
     const loadExperience = async () => {
       try {
-        const { data, error } = await supabase.functions.invoke('intern-experiences', {
+        const { data, error } = await supabase.functions.invoke('intern-experience', {
           body: { action: 'get_own', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id },
         });
         if (error) throw error;
@@ -583,7 +583,7 @@ export default function InternDashboard({
     if (experienceMessage.trim().length < 10) { setExperienceError('Please write at least 10 characters.'); return; }
     setExperienceBusy(true); setExperienceError(''); setExperienceNotice('');
     try {
-      const { data, error } = await supabase.functions.invoke('intern-experiences', {
+      const { data, error } = await supabase.functions.invoke('intern-experience', {
         body: { action: 'submit', application_id: intern.application_id, email: intern.email, intern_id: intern.intern_id, message: experienceMessage.trim(), rating: experienceRating, consent_public: experienceConsent },
       });
       if (error) throw error;
@@ -624,7 +624,7 @@ export default function InternDashboard({
         // A fetch/preflight failure happens before the Edge Function handler,
         // so it may produce no function invocation log at all.
         errorMessage =
-          'The browser could not reach the intern-experiences function. This is usually a deployment, URL, network, or CORS/OPTIONS preflight issue (the function may not receive the request). Check the Network tab for the OPTIONS request status.';
+          'The browser could not reach the intern-experience function. This is usually a deployment, URL, network, or CORS/OPTIONS preflight issue (the function may not receive the request). Check the Network tab for the OPTIONS request status.';
       }
 
       setExperienceError(errorMessage);
