@@ -514,7 +514,7 @@ function Apply() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [successInternId, setSuccessInternId] = useState<string | null>(null);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   const update = <K extends keyof ApplicationData>(
     key: K,
@@ -630,9 +630,7 @@ function Apply() {
         );
       }
 
-      const internId = result.intern_id;
-
-      setSuccessInternId(internId ? String(internId) : 'Application received');
+      setShowSuccess(true);
       setMessage('');
       setData(initialApplication);
       setStep(0);
@@ -1119,7 +1117,46 @@ function Apply() {
           </form>
         </div>
       </div>
-      {successInternId && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="application-success-title"><div className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div><h3 id="application-success-title" className="mt-4 text-xl font-extrabold text-[#24452A]">Application Submitted Successfully!</h3><p className="mt-2 text-sm leading-6 text-slate-600">Thank you for applying to ARSFAMTECH. Keep your Intern ID safe. If selected, your Offer Letter and further instructions will be sent to your registered email.</p><div className="mt-5 rounded-xl border border-[#DCE8DC] bg-[#F4F8F4] p-4"><p className="text-xs font-bold uppercase tracking-wider text-[#64816A]">Your Intern ID</p><p className="mt-2 break-all text-lg font-black text-[#24452A]">{successInternId}</p></div><button type="button" onClick={() => setSuccessInternId(null)} className="mt-6 w-full rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white hover:bg-[#24452A]">Close</button></div></div>}
+      {showSuccess && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="application-success-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">
+              ✓
+            </div>
+
+            <h3
+              id="application-success-title"
+              className="mt-4 text-xl font-extrabold text-[#24452A]"
+            >
+              Thank You for Submitting Your Application!
+            </h3>
+
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              We appreciate your interest in ARSFAMTECH. Our team has received
+              your application and will carefully review the information
+              provided. If you are shortlisted, our team will contact you
+              through your registered email address.
+            </p>
+
+            <p className="mt-3 text-sm font-semibold text-[#355E3B]">
+              Thank you for choosing ARSFAMTECH. We wish you the very best!
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setShowSuccess(false)}
+              className="mt-6 w-full rounded-xl bg-[#355E3B] px-5 py-3 text-sm font-bold text-white hover:bg-[#24452A]"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
