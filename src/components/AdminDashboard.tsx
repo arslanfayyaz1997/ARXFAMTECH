@@ -19,10 +19,10 @@ type Payment = {
   amount?: number | null; currency?: string | null; transaction_reference?: string | null;
 };
 type Certificate = { application_id: string; status: string | null; certificate_id: string | null; issue_date: string | null };
-type Experience = {
+type InternExperience = {
   id: string; application_id: string; full_name: string; intern_id: string;
-  program: string | null; message: string; rating: number; status: string;
-  submitted_at?: string | null; consent_public?: boolean;
+  program: string | null; message: string; rating: number; consent_public: boolean;
+  status: string; submitted_at: string | null; reviewed_at: string | null;
 };
 type Props = { onBack: () => void };
 type Tab = 'interns' | 'tasks' | 'payments' | 'projects';
@@ -72,7 +72,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
-  const [experiences, setExperiences] = useState<Experience[]>([]);
+  const [experiences, setExperiences] = useState<InternExperience[]>([]);
   const [tab, setTab] = useState<Tab>('interns');
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
@@ -106,13 +106,11 @@ export default function AdminDashboard({ onBack }: Props) {
     try {
       // select('*') keeps this dashboard compatible with the current applications schema,
       // including optional applicant fields such as gender without assuming they exist.
-      const [appRes, projectRes, paymentRes, certRes, experienceRes] = await Promise.all([
+      const [appRes, projectRes, paymentRes, certRes] = await Promise.all([
         supabase.from('applications').select('*').order('applied_at', { ascending: false }).limit(PAGE_SIZE),
         supabase.from('intern_projects').select('id,application_id,status,submitted_at,reviewed_at,title,admin_feedback,submission_pdf_path,field').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('payments').select('id,application_id,status,submitted_at,reviewed_at,proof_file_path,admin_notes,amount,currency,transaction_reference').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('certificates').select('application_id,status,certificate_id,issue_date').limit(500),
-        // Admin-only endpoint returns all submitted reviews, including pending ones.
-        supabase.functions.invoke('intern-experience', { body: { action: 'admin_list' } }),
       ]);
       const firstError = appRes.error || projectRes.error || paymentRes.error || certRes.error;
       if (firstError) throw firstError;
@@ -120,13 +118,18 @@ export default function AdminDashboard({ onBack }: Props) {
       setProjects((projectRes.data || []) as Project[]);
       setPayments((paymentRes.data || []) as Payment[]);
       setCertificates((certRes.data || []) as Certificate[]);
-      if (experienceRes.error) {
-        console.error('Intern reviews could not be loaded:', experienceRes.error);
-        setExperiences([]);
-      } else {
-        const reviewRows = experienceRes.data?.reviews ?? experienceRes.data?.experiences ?? experienceRes.data?.items ?? [];
-        setExperiences(Array.isArray(reviewRows) ? reviewRows as Experience[] : []);
+
+      // Reviews are fetched through the authenticated Edge Function so that
+      // only the verified admin can see pending/private submissions.
+      const { data: experienceData, error: experienceError } =
+        await supabase.functions.invoke('intern-experience', {
+          body: { action: 'admin_list' },
+        });
+      if (experienceError) throw experienceError;
+      if (experienceData?.success === false) {
+        throw new Error(experienceData?.error || 'Intern reviews load nahi ho sake.');
       }
+      setExperiences((experienceData?.reviews || []) as InternExperience[]);
     } catch (e: any) {
       setError(e?.message || 'Dashboard records load nahi ho sake.');
     } finally { setLoading(false); }
@@ -162,7 +165,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const logout = async () => {
     await supabase.auth.signOut();
     window.history.pushState({}, '', '/intern-portal');
-    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setExperiences([]); setMessage(''); setError('');
+    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
   };
 
   const signedFile = async (bucket: string, path: string, download = false) => {
@@ -219,6 +222,38 @@ export default function AdminDashboard({ onBack }: Props) {
     if (updateError) setError(updateError.message);
     else { setMessage(decision === 'approved' ? 'Project approved. Intern ke portal mein Payment section unlock ho jayega.' : 'Project reject ho gaya. Feedback intern portal mein show hoga.'); await loadData(); }
     setBusyId(null);
+  };
+
+  const reviewExperience = async (experience: InternExperience, decision: 'approved' | 'rejected') => {
+    const confirmation = decision === 'approved'
+      ? (experience.consent_public
+          ? 'Is review ko approve karke Home Page par publish karna hai?'
+          : 'Student ne public display ki permission nahi di. Is review ko approve karne se bhi Home Page par show nahi hoga. Phir bhi approve karna hai?')
+      : 'Is review ko reject karna hai?';
+    if (!window.confirm(confirmation)) return;
+
+    setBusyId(experience.id); setError(''); setMessage('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('intern-experience', {
+        body: { action: 'admin_review', review_id: experience.id, status: decision },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.success === false || data?.error) {
+        throw new Error(data?.error || 'Review status update nahi ho saka.');
+      }
+      setMessage(
+        decision === 'approved'
+          ? (experience.consent_public
+              ? 'Review approve ho gaya. Ab yeh Home Page testimonial section mein show hoga.'
+              : 'Review approve ho gaya, lekin student ki public permission nahi hai; is liye Home Page par show nahi hoga.')
+          : 'Review reject ho gaya.'
+      );
+      await loadData();
+    } catch (e: any) {
+      setError(e?.message || 'Review update nahi ho saka.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const reviewPayment = async (payment: Payment, decision: 'approved' | 'rejected') => {
@@ -290,7 +325,8 @@ export default function AdminDashboard({ onBack }: Props) {
       {tab === 'interns' && <section className="overflow-hidden border border-[#DFE8DC] bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4"><div><h2 className="text-sm font-bold text-[#24452B]">Intern Directory</h2><p className="mt-1 text-xs text-slate-500">Naam, contact, offer aur certificate status.</p></div><span className="text-xs text-slate-500">{filteredApps.length} records loaded</span></div>
         {filteredApps.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Koi record nahi mila.</div> : <div className="divide-y divide-slate-100">{filteredApps.map((app) => {
-          const project = latestFor(projects, app.id); const payment = latestFor(payments, app.id); const certificate = certificates.find((c) => c.application_id === app.id); const experience = latestFor(experiences, app.id);
+          const project = latestFor(projects, app.id); const payment = latestFor(payments, app.id); const certificate = certificates.find((c) => c.application_id === app.id);
+          const experience = experiences.filter((item) => item.application_id === app.id).sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime())[0];
           const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
           return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
             <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{person} {app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
@@ -305,13 +341,20 @@ export default function AdminDashboard({ onBack }: Props) {
             </div>
             {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
             {experience && <div className="md:col-span-5 border-t border-slate-100 pt-3">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Intern Experience</span>
-                <span className={`border px-2 py-0.5 text-[10px] font-bold ${statusClass(experience.status)}`}>{humanStatus(experience.status)}</span>
-                <span className="text-xs tracking-wide text-amber-500" aria-label={`${experience.rating} out of 5 stars`}>{'★'.repeat(Math.max(0, Math.min(5, Number(experience.rating) || 0)))}{'☆'.repeat(5 - Math.max(0, Math.min(5, Number(experience.rating) || 0)))}</span>
-                {experience.submitted_at && <span className="text-[10px] text-slate-400">{dateLabel(experience.submitted_at)}</span>}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Intern Experience Review</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`border px-2 py-1 text-[10px] font-bold ${statusClass(experience.status)}`}>{humanStatus(experience.status)}</span>
+                  <span className="text-xs font-semibold text-amber-500">{'★'.repeat(Math.max(0, Math.min(5, Number(experience.rating) || 0)))}<span className="text-slate-300">{'★'.repeat(5 - Math.max(0, Math.min(5, Number(experience.rating) || 0)))}</span></span>
+                </div>
               </div>
-              <p className="whitespace-pre-wrap break-words text-xs leading-5 text-slate-700">{experience.message}</p>
+              <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-700">{experience.message}</p>
+              <p className="mt-2 text-[10px] text-slate-400">Submitted {dateLabel(experience.submitted_at)} · {experience.consent_public ? 'Public display permission: Yes' : 'Public display permission: No'}</p>
+              {experience.status !== 'approved' && experience.status !== 'rejected' && <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <button disabled={busyId === experience.id} onClick={() => void reviewExperience(experience, 'rejected')} className="border border-rose-300 px-3 py-2 text-[11px] font-bold text-rose-700 disabled:opacity-50">Reject Review</button>
+                <button disabled={busyId === experience.id} onClick={() => void reviewExperience(experience, 'approved')} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === experience.id ? 'Please wait…' : 'Approve for Home Page'}</button>
+              </div>}
+              {experience.status === 'approved' && <p className="mt-2 text-right text-[10px] font-bold text-emerald-700">{experience.consent_public ? 'Approved — visible on Home Page' : 'Approved — not public (permission not granted)'}</p>}
             </div>}
           </article>;
         })}</div>}
