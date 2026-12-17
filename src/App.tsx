@@ -1778,10 +1778,10 @@ if (
         <HorizontalAlert />
         <Internships />
         <Apply />
+        <ApprovedInternExperiences />
         <Services />
         <Courses />
         <How />
-        <ApprovedInternExperiences />
         <Founder />
         <Projects />
         <Partners />
