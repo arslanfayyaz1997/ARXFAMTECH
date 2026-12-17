@@ -76,7 +76,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const verifyAdmin = useCallback(async (userId: string) => {
     const { data, error: profileError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
     if (profileError || data?.role !== 'admin') {
-      await supabase.auth.signOut(); setLoggedIn(false); setError('Access denied. Admin account required.'); return false;
+      await supabase.auth.signOut({ scope: 'local' }); setLoggedIn(false); setError('Access denied. Admin account required.'); return false;
     }
     setLoggedIn(true); setError(''); return true;
   }, []);
@@ -145,7 +145,7 @@ export default function AdminDashboard({ onBack }: Props) {
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     window.history.pushState({}, '', '/intern-portal');
     setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
   };
