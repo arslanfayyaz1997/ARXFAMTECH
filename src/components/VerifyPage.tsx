@@ -271,7 +271,7 @@ export default function VerifyPage() {
                 onChange={e =>
                   setInternId(e.target.value.toUpperCase())
                 }
-                placeholder="e.g. ARS-2026-000001"
+                placeholder="e.g. ARS-2026-******"
                 className="min-w-0 flex-1 rounded-lg border border-[#D7E3D8] bg-white px-4 py-3 text-sm outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/15"
               />
 
