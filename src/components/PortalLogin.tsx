@@ -99,7 +99,7 @@ export default function PortalLogin({
                 autoComplete="off"
                 value={internId}
                 onChange={(e) => setInternId(e.target.value.toUpperCase())}
-                placeholder="Example: ARS-2026-000001"
+                placeholder="Example: ARS-2026-******"
                 disabled={loading}
                 className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/10 disabled:bg-gray-100"
               />
