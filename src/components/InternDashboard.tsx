@@ -27,7 +27,6 @@ import {
   Sparkles,
   Star,
   Target,
-  UserRound,
   X,
 } from 'lucide-react';
 
@@ -1125,21 +1124,6 @@ export default function InternDashboard({
 
   const renderOverview = () => (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 rounded-2xl border border-[#DDE8DC] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#DDE8DC] bg-[#EDF4EC] text-[#355E3B]">
-          {profilePhotoUrl ? <img src={profilePhotoUrl} alt="Your profile" className="h-full w-full object-cover" /> : <UserRound size={34} />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-extrabold text-slate-900">Profile Picture</h2>
-          <p className="mt-1 text-sm leading-5 text-slate-500">Upload a clear picture for your intern profile. You can replace it anytime; deleting the picture is not available.</p>
-          {profilePhotoMessage && <p className="mt-2 text-xs font-semibold text-[#355E3B]" role="status">{profilePhotoMessage}</p>}
-        </div>
-        <label className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#274A2E] ${profilePhotoBusy ? 'pointer-events-none opacity-60' : ''}`}>
-          <Camera size={17} /> {profilePhotoBusy ? 'Uploading…' : profilePhotoUrl ? 'Change Picture' : 'Upload Picture'}
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={profilePhotoBusy} onChange={(event) => { void uploadProfilePhoto(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
-        </label>
-      </section>
-
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#274A2E] via-[#355E3B] to-[#527B57] p-6 text-white shadow-lg sm:p-8">
         <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full border-[30px] border-white/10" />
         <div className="absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-white/5" />
@@ -2211,6 +2195,7 @@ export default function InternDashboard({
                   <div className="mt-4 flex justify-center rounded-xl bg-white p-2"><img src="/payment-qr.webp" alt="Easypaisa merchant QR code" className="h-auto w-full max-w-[250px] object-contain" /></div>
                   <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Merchant Till Number</p>
                   <div className="mt-1 flex items-center justify-center gap-2"><p className="text-lg font-extrabold tracking-[0.18em] text-slate-900">992275670</p><button type="button" onClick={() => copyPaymentDetail('992275670')} aria-label="Copy Easypaisa merchant till number" className="rounded-lg border border-[#DDE8DC] bg-white p-2 text-[#355E3B] hover:bg-[#EDF4EC]"><Copy size={16} /></button></div>
+                  <p className="mt-2 text-center text-sm font-extrabold text-slate-800">Internlytic Technologies</p>
                 </div>
               </div>
             </div>
@@ -2596,10 +2581,13 @@ export default function InternDashboard({
 
           <div className="px-5 py-6">
             <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#DDEBDD] text-lg font-bold text-[#355E3B]">
-                {displayName.charAt(0).toUpperCase()}
-              </div>
+              <label className={`relative flex h-11 w-11 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/30 bg-[#DDEBDD] text-lg font-bold text-[#355E3B] ${profilePhotoBusy ? 'pointer-events-none opacity-60' : ''}`} title={profilePhotoUrl ? 'Change profile picture' : 'Upload profile picture'}>
+                {profilePhotoUrl ? <img src={profilePhotoUrl} alt="Your profile" className="h-full w-full object-cover" /> : displayName.charAt(0).toUpperCase()}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white opacity-0 transition hover:opacity-100"><Camera size={15} /></span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={profilePhotoBusy} onChange={(event) => { void uploadProfilePhoto(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
+              </label>
               <p className="mt-3 truncate text-sm font-bold">{displayName}</p>
+              <p className="mt-1 text-[10px] leading-4 text-green-100/60">{profilePhotoBusy ? 'Uploading picture…' : profilePhotoMessage || 'Click photo to upload or replace'}</p>
               <p className="mt-1 truncate text-xs text-green-100/70">
                 {intern.intern_id}
               </p>
@@ -2708,9 +2696,11 @@ export default function InternDashboard({
                 </p>
                 <p className="text-[11px] text-slate-500">Intern</p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EAF1E9] font-bold text-[#355E3B]">
-                {displayName.charAt(0).toUpperCase()}
-              </div>
+              <label className={`relative flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[#DDE8DC] bg-[#EAF1E9] font-bold text-[#355E3B] ${profilePhotoBusy ? 'pointer-events-none opacity-60' : ''}`} title={profilePhotoUrl ? 'Change profile picture' : 'Upload profile picture'}>
+                {profilePhotoUrl ? <img src={profilePhotoUrl} alt="Your profile" className="h-full w-full object-cover" /> : displayName.charAt(0).toUpperCase()}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white opacity-0 transition hover:opacity-100"><Camera size={14} /></span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={profilePhotoBusy} onChange={(event) => { void uploadProfilePhoto(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
+              </label>
             </div>
           </header>
 
