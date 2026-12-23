@@ -10,6 +10,7 @@ type Experience = {
   program: string | null;
   message: string;
   rating: number;
+  profile_photo_url?: string | null;
   isSample?: boolean;
 };
 
@@ -234,6 +235,7 @@ export default function ApprovedInternExperiences() {
         program: review.program ? String(review.program) : null,
         message: String(review.message),
         rating: Math.min(5, Math.max(1, Number(review.rating) || 5)),
+        profile_photo_url: review.profile_photo_url ? String(review.profile_photo_url) : null,
         isSample: false,
       }));
 
@@ -385,8 +387,8 @@ export default function ApprovedInternExperiences() {
 
                 <div className="relative">
                   <div className="mb-6 flex justify-center">
-                    <div className="experience-avatar flex h-[76px] w-[76px] items-center justify-center border border-[#C9DCC9] bg-gradient-to-br from-[#355E3B] to-[#789879] text-3xl font-extrabold text-white shadow-[0_10px_22px_rgba(53,94,59,0.25)]">
-                      {(current.full_name || 'I').trim().charAt(0).toUpperCase()}
+                    <div className="experience-avatar flex h-[76px] w-[76px] items-center justify-center overflow-hidden border border-[#C9DCC9] bg-gradient-to-br from-[#355E3B] to-[#789879] text-3xl font-extrabold text-white shadow-[0_10px_22px_rgba(53,94,59,0.25)]">
+                      {current.profile_photo_url ? <img src={current.profile_photo_url} alt={`${current.full_name} profile`} className="h-full w-full object-cover" /> : (current.full_name || 'I').trim().charAt(0).toUpperCase()}
                     </div>
                   </div>
 
