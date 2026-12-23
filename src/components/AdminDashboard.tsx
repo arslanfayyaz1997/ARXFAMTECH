@@ -6,7 +6,7 @@ type Application = {
   intern_id: string | null; offer_letter_issued_at: string | null; offer_letter_path: string | null;
   offer_letter_status?: string | null; offer_email_status?: string | null; offer_email_sent_at?: string | null; certificate_pdf_path?: string | null;
   lor_pdf_path?: string | null; certificate_email_status?: string | null; certificate_status?: string | null;
-  gender?: string | null; applied_at?: string | null; [key: string]: unknown;
+  gender?: string | null; applied_at?: string | null; profile_photo_path?: string | null; [key: string]: unknown;
 };
 type Project = {
   id: string; application_id: string; status: string | null; submitted_at: string | null;
@@ -69,6 +69,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [profilePhotoUrls, setProfilePhotoUrls] = useState<Record<string, string>>({});
   const [projects, setProjects] = useState<Project[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
@@ -114,7 +115,15 @@ export default function AdminDashboard({ onBack }: Props) {
       ]);
       const firstError = appRes.error || projectRes.error || paymentRes.error || certRes.error;
       if (firstError) throw firstError;
-      setApplications((appRes.data || []) as Application[]);
+      const loadedApplications = (appRes.data || []) as Application[];
+      setApplications(loadedApplications);
+      const photoEntries = await Promise.all(loadedApplications
+        .filter((app) => app.profile_photo_path)
+        .map(async (app) => {
+          const { data } = await supabase.storage.from('intern-profile-photos').createSignedUrl(String(app.profile_photo_path), 3600);
+          return data?.signedUrl ? [app.id, data.signedUrl] as const : null;
+        }));
+      setProfilePhotoUrls(Object.fromEntries(photoEntries.filter((entry): entry is readonly [string, string] => Boolean(entry))));
       setProjects((projectRes.data || []) as Project[]);
       setPayments((paymentRes.data || []) as Payment[]);
       setCertificates((certRes.data || []) as Certificate[]);
@@ -165,7 +174,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const logout = async () => {
     await supabase.auth.signOut();
     window.history.pushState({}, '', '/intern-portal');
-    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
+    setLoggedIn(false); setApplications([]); setProfilePhotoUrls({}); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
   };
 
   const signedFile = async (bucket: string, path: string, download = false) => {
@@ -352,7 +361,7 @@ export default function AdminDashboard({ onBack }: Props) {
           const experience = experiences.filter((item) => item.application_id === app.id).sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime())[0];
           const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
           return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
-            <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{person} {app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
+            <div className="flex min-w-0 items-center gap-3"><div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[#D9E3D7] bg-[#EAF2E8] grid place-items-center text-sm font-bold text-[#355E3B]">{profilePhotoUrls[app.id] ? <img src={profilePhotoUrls[app.id]} alt={`${app.full_name} profile`} className="h-full w-full object-cover" /> : (app.full_name || 'I').trim().charAt(0).toUpperCase()}</div><div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div></div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(offerAlreadyIssued(app) ? 'issued' : offerIsProcessing(app) ? 'processing' : offerDisplayStatus(app) === 'Failed' ? 'failed' : 'pending')}`}>{offerDisplayStatus(app)}</span>{offerAlreadyIssued(app) && app.offer_letter_issued_at && <p className="mt-1 text-[10px] text-slate-400">{dateLabel(app.offer_letter_issued_at)}</p>}</div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Final Project</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(project?.status)}`}>{humanStatus(project?.status)}</span></div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Certificate</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(app.certificate_pdf_path && app.lor_pdf_path ? 'issued' : app.certificate_status || certificate?.status)}`}>{app.certificate_pdf_path && app.lor_pdf_path ? 'Already Sent from Apps Script' : humanStatus(app.certificate_status || certificate?.status || 'Not issued')}</span></div>
@@ -365,7 +374,12 @@ export default function AdminDashboard({ onBack }: Props) {
             {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
             {experience && <div className="md:col-span-5 border-t border-slate-100 pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Intern Experience Review</p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-[#D9E3D7] bg-[#EAF2E8] text-xs font-bold text-[#355E3B]">
+                    {profilePhotoUrls[app.id] ? <img src={profilePhotoUrls[app.id]} alt={`${app.full_name} profile`} className="h-full w-full object-cover" /> : (app.full_name || 'I').trim().charAt(0).toUpperCase()}
+                  </div>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Intern Experience Review</p>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`border px-2 py-1 text-[10px] font-bold ${statusClass(experience.status)}`}>{humanStatus(experience.status)}</span>
                   <span className="text-xs font-semibold text-amber-500">{'★'.repeat(Math.max(0, Math.min(5, Number(experience.rating) || 0)))}<span className="text-slate-300">{'★'.repeat(5 - Math.max(0, Math.min(5, Number(experience.rating) || 0)))}</span></span>
