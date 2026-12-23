@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 
 type Application = {
@@ -23,12 +23,12 @@ type InternExperience = {
   id: string; application_id: string; full_name: string; intern_id: string;
   program: string | null; message: string; rating: number; consent_public: boolean;
   status: string; submitted_at: string | null; reviewed_at: string | null;
+  profile_photo_url?: string | null;
 };
 type Props = { onBack: () => void };
 type Tab = 'interns' | 'tasks' | 'payments' | 'projects';
 
 const GREEN = '#355E3B';
-const PAGE_SIZE = 100;
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const statusClass = (status?: string | null) => {
   const value = (status || '').toLowerCase();
@@ -69,12 +69,31 @@ export default function AdminDashboard({ onBack }: Props) {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
-  const [profilePhotoUrls, setProfilePhotoUrls] = useState<Record<string, string>>({});
   const [projects, setProjects] = useState<Project[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [experiences, setExperiences] = useState<InternExperience[]>([]);
+  const [adminProfilePhotoUrls, setAdminProfilePhotoUrls] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<Tab>('interns');
+  const savedInternsScrollY = useRef(0);
+  const restoreInternsScroll = useRef(false);
+
+  const changeTab = (nextTab: Tab) => {
+    if (tab === 'interns' && nextTab !== 'interns') {
+      savedInternsScrollY.current = window.scrollY;
+    }
+    if (nextTab === 'interns' && tab !== 'interns') {
+      restoreInternsScroll.current = true;
+    }
+    setTab(nextTab);
+  };
+
+  useEffect(() => {
+    if (tab === 'interns' && restoreInternsScroll.current) {
+      restoreInternsScroll.current = false;
+      requestAnimationFrame(() => window.scrollTo({ top: savedInternsScrollY.current, behavior: 'auto' }));
+    }
+  }, [tab]);
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -107,23 +126,31 @@ export default function AdminDashboard({ onBack }: Props) {
     try {
       // select('*') keeps this dashboard compatible with the current applications schema,
       // including optional applicant fields such as gender without assuming they exist.
-      const [appRes, projectRes, paymentRes, certRes] = await Promise.all([
-        supabase.from('applications').select('*').order('applied_at', { ascending: false }).limit(PAGE_SIZE),
+      // Fetch every application in batches. Supabase/PostgREST can cap a
+      // single response, so removing .limit() alone would not guarantee all rows.
+      const applicationBatchSize = 1000;
+      const allApplications: Application[] = [];
+      for (let from = 0; ; from += applicationBatchSize) {
+        const { data: batch, error: batchError } = await supabase
+          .from('applications')
+          .select('*')
+          .order('applied_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, from + applicationBatchSize - 1);
+        if (batchError) throw batchError;
+        const rows = (batch || []) as Application[];
+        allApplications.push(...rows);
+        if (rows.length < applicationBatchSize) break;
+      }
+
+      const [projectRes, paymentRes, certRes] = await Promise.all([
         supabase.from('intern_projects').select('id,application_id,status,submitted_at,reviewed_at,title,admin_feedback,submission_pdf_path,field').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('payments').select('id,application_id,status,submitted_at,reviewed_at,proof_file_path,admin_notes,amount,currency,transaction_reference').order('submitted_at', { ascending: false }).limit(500),
         supabase.from('certificates').select('application_id,status,certificate_id,issue_date').limit(500),
       ]);
-      const firstError = appRes.error || projectRes.error || paymentRes.error || certRes.error;
+      const firstError = projectRes.error || paymentRes.error || certRes.error;
       if (firstError) throw firstError;
-      const loadedApplications = (appRes.data || []) as Application[];
-      setApplications(loadedApplications);
-      const photoEntries = await Promise.all(loadedApplications
-        .filter((app) => app.profile_photo_path)
-        .map(async (app) => {
-          const { data } = await supabase.storage.from('intern-profile-photos').createSignedUrl(String(app.profile_photo_path), 3600);
-          return data?.signedUrl ? [app.id, data.signedUrl] as const : null;
-        }));
-      setProfilePhotoUrls(Object.fromEntries(photoEntries.filter((entry): entry is readonly [string, string] => Boolean(entry))));
+      setApplications(allApplications);
       setProjects((projectRes.data || []) as Project[]);
       setPayments((paymentRes.data || []) as Payment[]);
       setCertificates((certRes.data || []) as Certificate[]);
@@ -139,6 +166,10 @@ export default function AdminDashboard({ onBack }: Props) {
         throw new Error(experienceData?.error || 'Intern reviews load nahi ho sake.');
       }
       setExperiences((experienceData?.reviews || []) as InternExperience[]);
+      // Edge Function signs private profile-photo URLs with service-role access,
+      // so the Admin UI does not depend on browser Storage SELECT policies.
+      const photoMap = (experienceData?.profile_photos || {}) as Record<string, string>;
+      setAdminProfilePhotoUrls(photoMap);
     } catch (e: any) {
       setError(e?.message || 'Dashboard records load nahi ho sake.');
     } finally { setLoading(false); }
@@ -174,7 +205,7 @@ export default function AdminDashboard({ onBack }: Props) {
   const logout = async () => {
     await supabase.auth.signOut();
     window.history.pushState({}, '', '/intern-portal');
-    setLoggedIn(false); setApplications([]); setProfilePhotoUrls({}); setProjects([]); setPayments([]); setCertificates([]); setMessage(''); setError('');
+    setLoggedIn(false); setApplications([]); setProjects([]); setPayments([]); setCertificates([]); setExperiences([]); setAdminProfilePhotoUrls({}); setMessage(''); setError('');
   };
 
   const signedFile = async (bucket: string, path: string, download = false) => {
@@ -345,10 +376,11 @@ export default function AdminDashboard({ onBack }: Props) {
         <div><p className="text-lg font-black tracking-[0.12em] text-[#24452B]">ARSFAMTECH</p><p className="text-[11px] text-slate-500">Administration Workspace</p></div>
         <div className="flex flex-wrap gap-2"><button onClick={() => void loadData()} disabled={loading} className="border border-[#355E3B] px-3 py-2 text-xs font-bold text-[#355E3B] disabled:opacity-50">{loading ? 'Refreshing…' : 'Refresh'}</button><button onClick={onBack} className="border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600">Website</button><button onClick={() => void logout()} className="bg-[#355E3B] px-3 py-2 text-xs font-bold text-white">Logout</button></div>
       </div>
-      <div className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto px-4 sm:px-6">{nav.map((item) => <button key={item.id} onClick={() => setTab(item.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${tab === item.id ? 'border-[#355E3B] text-[#355E3B]' : 'border-transparent text-slate-500 hover:text-[#355E3B]'}`}>{item.label}{item.count !== undefined && <span className={`min-w-5 px-1.5 py-0.5 text-[10px] ${item.count ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>{item.count}</span>}</button>)}</div>
+      <div className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto px-4 sm:px-6">{nav.map((item) => <button key={item.id} onClick={() => changeTab(item.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${tab === item.id ? 'border-[#355E3B] text-[#355E3B]' : 'border-transparent text-slate-500 hover:text-[#355E3B]'}`}>{item.label}{item.count !== undefined && <span className={`min-w-5 px-1.5 py-0.5 text-[10px] ${item.count ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>{item.count}</span>}</button>)}</div>
     </header>
 
     <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 sm:px-6">
+      {tab !== 'interns' && <div className="flex justify-start"><button onClick={() => changeTab('interns')} className="border border-[#355E3B] bg-white px-4 py-2 text-xs font-bold text-[#355E3B] hover:bg-[#F0F5EE]">← Back to Intern Records</button></div>}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#64816A]">Control Centre</p><h1 className="mt-1 text-2xl font-black text-[#24452B]">{nav.find((n) => n.id === tab)?.label}</h1><p className="mt-1 text-xs text-slate-500">Applicant aur intern records ka secure review workspace.</p></div><div className="w-full sm:max-w-xs"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email or Intern ID" className="w-full border border-[#D9E3D7] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#355E3B]" /></div></div>
       {message && <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}
       {error && <div className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
@@ -359,9 +391,15 @@ export default function AdminDashboard({ onBack }: Props) {
         {filteredApps.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Koi record nahi mila.</div> : <div className="divide-y divide-slate-100">{filteredApps.map((app) => {
           const project = latestFor(projects, app.id); const payment = latestFor(payments, app.id); const certificate = certificates.find((c) => c.application_id === app.id);
           const experience = experiences.filter((item) => item.application_id === app.id).sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime())[0];
-          const gender = String(app.gender || '').toLowerCase(); const person = gender.includes('female') || gender === 'f' ? '👩' : gender.includes('male') || gender === 'm' ? '👨' : '👤';
           return <article key={app.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))_auto] md:items-center">
-            <div className="flex min-w-0 items-center gap-3"><div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[#D9E3D7] bg-[#EAF2E8] grid place-items-center text-sm font-bold text-[#355E3B]">{profilePhotoUrls[app.id] ? <img src={profilePhotoUrls[app.id]} alt={`${app.full_name} profile`} className="h-full w-full object-cover" /> : (app.full_name || 'I').trim().charAt(0).toUpperCase()}</div><div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div></div>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[#D9E3D7] bg-[#EAF1E8]">
+                {adminProfilePhotoUrls[app.id]
+                  ? <img src={adminProfilePhotoUrls[app.id]} alt={`${app.full_name} profile`} className="h-full w-full object-cover" />
+                  : <span className="grid h-full w-full place-items-center text-base font-bold text-[#355E3B]">{(app.full_name || 'I').trim().charAt(0).toUpperCase()}</span>}
+              </div>
+              <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{app.full_name}</p><p className="truncate text-xs text-slate-500">{app.email}</p><p className="mt-1 text-xs font-bold text-[#355E3B]">{app.intern_id || 'Intern ID pending'} · {app.program || 'Program not selected'}</p></div>
+            </div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Offer Letter</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(offerAlreadyIssued(app) ? 'issued' : offerIsProcessing(app) ? 'processing' : offerDisplayStatus(app) === 'Failed' ? 'failed' : 'pending')}`}>{offerDisplayStatus(app)}</span>{offerAlreadyIssued(app) && app.offer_letter_issued_at && <p className="mt-1 text-[10px] text-slate-400">{dateLabel(app.offer_letter_issued_at)}</p>}</div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Final Project</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(project?.status)}`}>{humanStatus(project?.status)}</span></div>
             <div><p className="text-[10px] uppercase tracking-wide text-slate-400">Certificate</p><span className={`mt-1 inline-flex border px-2 py-1 text-[10px] font-bold ${statusClass(app.certificate_pdf_path && app.lor_pdf_path ? 'issued' : app.certificate_status || certificate?.status)}`}>{app.certificate_pdf_path && app.lor_pdf_path ? 'Already Sent from Apps Script' : humanStatus(app.certificate_status || certificate?.status || 'Not issued')}</span></div>
@@ -369,14 +407,16 @@ export default function AdminDashboard({ onBack }: Props) {
               {!offerAlreadyIssued(app) && !offerIsProcessing(app) && <button disabled={busyId === app.id} onClick={() => void issueOffer(app.id)} className="bg-[#355E3B] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{busyId === app.id ? 'Sending…' : 'Send Offer Letter'}</button>}
               {offerAlreadyIssued(app) && <span className="self-center text-[10px] font-bold text-emerald-700">Offer Letter already sent</span>}
               {!offerAlreadyIssued(app) && offerIsProcessing(app) && <span className="self-center text-[10px] font-bold text-amber-700">Offer Letter processing…</span>}
-              <button onClick={() => setTab('tasks')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Task Review</button><button onClick={() => setTab('payments')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Payment Review</button>
+              <button onClick={() => changeTab('tasks')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Task Review</button><button onClick={() => changeTab('payments')} className="border border-[#355E3B] px-3 py-2 text-[11px] font-bold text-[#355E3B]">Payment Review</button>
             </div>
             {payment && <p className="md:col-span-5 text-[10px] text-slate-400">Payment: {humanStatus(payment.status)}{payment.submitted_at ? ` · Submitted ${dateLabel(payment.submitted_at)}` : ''}</p>}
             {experience && <div className="md:col-span-5 border-t border-slate-100 pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-[#D9E3D7] bg-[#EAF2E8] text-xs font-bold text-[#355E3B]">
-                    {profilePhotoUrls[app.id] ? <img src={profilePhotoUrls[app.id]} alt={`${app.full_name} profile`} className="h-full w-full object-cover" /> : (app.full_name || 'I').trim().charAt(0).toUpperCase()}
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#D9E3D7] bg-[#EAF1E8]">
+                    {adminProfilePhotoUrls[app.id]
+                      ? <img src={adminProfilePhotoUrls[app.id]} alt={`${experience.full_name} profile`} className="h-full w-full object-cover" />
+                      : <span className="grid h-full w-full place-items-center text-sm font-bold text-[#355E3B]">{(experience.full_name || 'I').trim().charAt(0).toUpperCase()}</span>}
                   </div>
                   <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Intern Experience Review</p>
                 </div>
