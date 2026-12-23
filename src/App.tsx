@@ -1312,23 +1312,36 @@ function How() {
 function Founder() {
   return (
     <section id="founder"
-      className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-24 md:grid-cols-[1fr_1.2fr]">
-      <div className="aspect-[4/5] bg-gradient-to-br from-[#BDD2BE] to-[#527653] p-1">
-        <div className="grid h-full place-items-center bg-white/80 text-center text-sm text-[#355E3B]">
+      className="mx-auto grid max-w-5xl items-center gap-8 px-5 py-16 md:grid-cols-[0.85fr_1.15fr]">
+      <div className="mx-auto aspect-[4/4.5] w-full max-w-[340px] overflow-hidden rounded-2xl bg-gradient-to-br from-[#BDD2BE] to-[#527653] p-1 shadow-xl shadow-black/15">
+        <div className="grid h-full place-items-center rounded-[calc(1rem-2px)] bg-white/90 px-5 text-center text-sm font-medium text-[#355E3B]">
           Founder photo<br />(add /public/founder.jpg)
         </div>
       </div>
 
       <div className="text-white">
-        <p className="text-xs font-bold uppercase tracking-widest text-white/70">Leadership</p>
-        <h2 className="mt-2 font-display text-4xl font-extrabold">Meet the Founder</h2>
-        <p className="mt-4 text-2xl font-bold">Arslan Fayyaz</p>
-        <p className="text-[#DCE9DC]">Founder &amp; CEO, ARSFAMTECH · Founded 2026</p>
-        <p className="mt-4 leading-7 text-white/85">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">Leadership</p>
+        <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Meet the Founder</h2>
+        <p className="mt-3 text-2xl font-bold">Arslan Fayyaz</p>
+        <p className="text-sm font-medium text-[#DCE9DC]">Founder &amp; CEO, ARSFAMTECH · Founded 2026</p>
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-white/85 sm:text-base">
           ARSFAMTECH was founded by Arslan Fayyaz with a vision to make technology, practical learning, and digital opportunities more accessible. The platform brings together internships, professional learning, software development, creative services, and AI-powered innovation under one ecosystem.
         </p>
-        <a href={CONFIG.founderLinkedIn} className="mt-6 inline-flex items-center gap-2 border border-white/40 px-5 py-3 font-bold text-white transition hover:bg-white/15">
-          <Linkedin size={18} /> LinkedIn
+        <a
+          href="https://www.linkedin.com/in/arslan-fayyaz-3a4781214/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Visit Arslan Fayyaz's LinkedIn profile"
+          className="mt-5 inline-flex items-center gap-3 rounded-xl border border-white/30 bg-white/10 px-4 py-3 text-left font-semibold text-white shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/20"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-[#0A66C2]">
+            <Linkedin size={23} strokeWidth={2.4} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-bold">View LinkedIn Profile</span>
+            <span className="block text-xs text-white/75">Connect with the Founder on LinkedIn</span>
+          </span>
+          <span className="ml-2 text-lg leading-none text-white/80" aria-hidden="true">↗</span>
         </a>
       </div>
     </section>
