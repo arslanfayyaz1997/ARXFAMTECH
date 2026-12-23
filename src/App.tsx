@@ -1309,6 +1309,7 @@ function How() {
 }
 /* ================= FOUNDER ================= */
 
+
 function Founder() {
   return (
     <section id="founder"
@@ -1316,20 +1317,36 @@ function Founder() {
       <div className="mx-auto aspect-[4/4.5] w-full max-w-[340px] overflow-hidden rounded-2xl bg-gradient-to-br from-[#BDD2BE] to-[#527653] p-1 shadow-xl shadow-black/15">
         <img
           src="/founder.webp"
-          alt="Arslan Fayyaz, Founder and CEO of ARSFAMTECH"
+          alt="Arslan Fayyaz, Managing Director of ARSFAMTECH"
           className="h-full w-full rounded-[calc(1rem-2px)] object-cover object-center"
           loading="lazy"
         />
       </div>
 
       <div className="text-white">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">Leadership</p>
-        <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">Meet the Founder</h2>
-        <p className="mt-3 text-2xl font-bold">Arslan Fayyaz</p>
-        <p className="text-sm font-medium text-[#DCE9DC]">Founder &amp; CEO, ARSFAMTECH · Founded 2026</p>
-        <p className="mt-4 max-w-2xl text-sm leading-7 text-white/85 sm:text-base">
-          ARSFAMTECH was founded by Arslan Fayyaz with a vision to make technology, practical learning, and digital opportunities more accessible. The platform brings together internships, professional learning, software development, creative services, and AI-powered innovation under one ecosystem.
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">
+          Leadership
         </p>
+
+        <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
+          Driving Leadership &amp; Innovation
+        </h2>
+
+        <p className="mt-3 text-2xl font-bold">Arslan Fayyaz</p>
+
+        <p className="text-sm font-medium text-[#DCE9DC]">
+          Managing Director, ARSFAMTECH
+        </p>
+
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-white/85 sm:text-base">
+          Arslan Fayyaz leads the day-to-day operations and strategic direction
+          of ARSFAMTECH. He oversees team management, coordinates internship
+          programs, supervises digital initiatives, and works to strengthen
+          the company's services and overall growth. With a focus on innovation,
+          professional development, and organizational excellence, he helps
+          drive ARSFAMTECH's mission forward.
+        </p>
+
         <a
           href="https://www.linkedin.com/in/arslan-fayyaz-3a4781214/"
           target="_blank"
@@ -1340,11 +1357,19 @@ function Founder() {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-[#0A66C2]">
             <Linkedin size={23} strokeWidth={2.4} />
           </span>
+
           <span className="min-w-0">
-            <span className="block text-sm font-bold">View LinkedIn Profile</span>
-            <span className="block text-xs text-white/75">Connect with the Founder on LinkedIn</span>
+            <span className="block text-sm font-bold">
+              View LinkedIn Profile
+            </span>
+            <span className="block text-xs text-white/75">
+              Connect with Arslan on LinkedIn
+            </span>
           </span>
-          <span className="ml-2 text-lg leading-none text-white/80" aria-hidden="true">↗</span>
+
+          <span className="ml-2 text-lg leading-none text-white/80" aria-hidden="true">
+            ↗
+          </span>
         </a>
       </div>
     </section>
