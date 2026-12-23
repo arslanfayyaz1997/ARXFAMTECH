@@ -6,6 +6,7 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  Camera,
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
@@ -26,6 +27,7 @@ import {
   Sparkles,
   Star,
   Target,
+  UserRound,
   X,
 } from 'lucide-react';
 
@@ -97,6 +99,7 @@ type Application = {
   lor_pdf_path?: string | null;
   admin_notes: string | null;
   test_mode?: boolean;
+  profile_photo_path?: string | null;
 };
 
 type InternProject = {
@@ -323,6 +326,9 @@ export default function InternDashboard({
   const [loadError, setLoadError] = useState('');
 
   const [application, setApplication] = useState<Application | null>(null);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
+  const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
+  const [profilePhotoMessage, setProfilePhotoMessage] = useState('');
   const [project, setProject] = useState<InternProject | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [certificate, setCertificate] = useState<Certificate | null>(null);
@@ -695,7 +701,7 @@ export default function InternDashboard({
       const appResult = await supabase
         .from('applications')
         .select(
-          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,certificate_pdf_path,lor_pdf_path,admin_notes,test_mode'
+          'id,full_name,email,intern_id,status,program,city,internship_start_date,internship_end_date,offer_letter_issued_at,offer_letter_path,certificate_pdf_path,lor_pdf_path,admin_notes,test_mode,profile_photo_path'
         )
         .eq('id', intern.application_id)
         .maybeSingle();
@@ -741,6 +747,15 @@ export default function InternDashboard({
           directApplication.internship_end_date || serverApplication.internship_end_date || null,
       } as Application;
       setApplication(app);
+      if (app.profile_photo_path) {
+        const { data: photoUrlData, error: photoUrlError } = await supabase.storage
+          .from('intern-profile-photos')
+          .createSignedUrl(app.profile_photo_path, 60 * 60);
+        if (photoUrlError) console.warn('Could not load profile photo:', photoUrlError.message);
+        setProfilePhotoUrl(photoUrlData?.signedUrl || null);
+      } else {
+        setProfilePhotoUrl(null);
+      }
 
       const [projectResult, paymentResult, certificateResult, mcqResult] =
         await Promise.all([
@@ -1061,6 +1076,48 @@ export default function InternDashboard({
     }
   };
 
+  const uploadProfilePhoto = async (file: File | null) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setProfilePhotoMessage('Please choose a JPG, PNG, or WEBP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfilePhotoMessage('Profile picture must be 5 MB or smaller.');
+      return;
+    }
+
+    setProfilePhotoBusy(true);
+    setProfilePhotoMessage('Uploading profile picture…');
+    try {
+      const path = `${intern.application_id}/profile-photo`;
+      const { error: uploadError } = await supabase.storage
+        .from('intern-profile-photos')
+        .upload(path, file, { contentType: file.type, upsert: true, cacheControl: '3600' });
+      if (uploadError) throw uploadError;
+
+      const { data: saveData, error: saveError } = await supabase.rpc('set_own_profile_photo', {
+        p_application_id: intern.application_id,
+        p_profile_photo_path: path,
+      });
+      if (saveError) throw saveError;
+      if (saveData === false) throw new Error('Your profile photo could not be linked to your account.');
+
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from('intern-profile-photos')
+        .createSignedUrl(path, 60 * 60);
+      if (signedError) throw signedError;
+      setProfilePhotoUrl(signedData.signedUrl);
+      setApplication(current => current ? { ...current, profile_photo_path: path } : current);
+      setProfilePhotoMessage('Profile picture updated successfully.');
+    } catch (error: any) {
+      console.error('Profile photo upload failed:', error);
+      setProfilePhotoMessage(error?.message || 'Could not update your profile picture.');
+    } finally {
+      setProfilePhotoBusy(false);
+    }
+  };
+
   const displayName = application?.full_name || intern.full_name || 'Not available';
 
   const program = application?.program || 'Not available';
@@ -1068,6 +1125,21 @@ export default function InternDashboard({
 
   const renderOverview = () => (
     <div className="space-y-6">
+      <section className="flex flex-col gap-4 rounded-2xl border border-[#DDE8DC] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
+        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#DDE8DC] bg-[#EDF4EC] text-[#355E3B]">
+          {profilePhotoUrl ? <img src={profilePhotoUrl} alt="Your profile" className="h-full w-full object-cover" /> : <UserRound size={34} />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-extrabold text-slate-900">Profile Picture</h2>
+          <p className="mt-1 text-sm leading-5 text-slate-500">Upload a clear picture for your intern profile. You can replace it anytime; deleting the picture is not available.</p>
+          {profilePhotoMessage && <p className="mt-2 text-xs font-semibold text-[#355E3B]" role="status">{profilePhotoMessage}</p>}
+        </div>
+        <label className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#355E3B] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#274A2E] ${profilePhotoBusy ? 'pointer-events-none opacity-60' : ''}`}>
+          <Camera size={17} /> {profilePhotoBusy ? 'Uploading…' : profilePhotoUrl ? 'Change Picture' : 'Upload Picture'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={profilePhotoBusy} onChange={(event) => { void uploadProfilePhoto(event.target.files?.[0] || null); event.currentTarget.value = ''; }} />
+        </label>
+      </section>
+
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#274A2E] via-[#355E3B] to-[#527B57] p-6 text-white shadow-lg sm:p-8">
         <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full border-[30px] border-white/10" />
         <div className="absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-white/5" />
@@ -2108,7 +2180,7 @@ export default function InternDashboard({
             <div>
               <h4 className="text-base font-extrabold text-slate-900">Available Payment Methods</h4>
               <p className="mt-1 text-sm text-slate-500">Please transfer the exact amount to one of the accounts below. Make sure the account title is correct before confirming your transaction.</p>
-              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div className="rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
                     <div><p className="text-base font-extrabold text-slate-900">United Bank Limited (UBL)</p><p className="mt-1 text-xs font-semibold text-[#64816A]">Bank Transfer</p></div>
@@ -2130,13 +2202,23 @@ export default function InternDashboard({
                   <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Account Title</p>
                   <p className="mt-1 text-sm font-bold text-slate-800">Arsalan Fayyaz</p>
                 </div>
+
+                <div className="rounded-2xl border border-[#DDE8DC] bg-[#F8FBF7] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><p className="text-base font-extrabold text-slate-900">Easypaisa QR Payment</p><p className="mt-1 text-xs font-semibold text-[#64816A]">Scan & Pay</p></div>
+                    <span className="rounded-xl bg-[#EAF2E8] p-2 text-[#355E3B]"><CreditCard size={21} /></span>
+                  </div>
+                  <div className="mt-4 flex justify-center rounded-xl bg-white p-2"><img src="/payment-qr.webp" alt="Easypaisa merchant QR code" className="h-auto w-full max-w-[250px] object-contain" /></div>
+                  <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">Merchant Till Number</p>
+                  <div className="mt-1 flex items-center justify-center gap-2"><p className="text-lg font-extrabold tracking-[0.18em] text-slate-900">992275670</p><button type="button" onClick={() => copyPaymentDetail('992275670')} aria-label="Copy Easypaisa merchant till number" className="rounded-lg border border-[#DDE8DC] bg-white p-2 text-[#355E3B] hover:bg-[#EDF4EC]"><Copy size={16} /></button></div>
+                </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
               <h4 className="font-extrabold text-slate-900">How to Complete Your Payment</h4>
               <ol className="mt-3 space-y-2.5 text-sm leading-6 text-slate-600">
-                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">1</span><span>Select either UBL Bank Transfer or Easypaisa.</span></li>
+                <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">1</span><span>Select UBL Bank Transfer, Easypaisa, or scan the Easypaisa merchant QR code.</span></li>
                 <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">2</span><span>Transfer the exact amount of <strong>PKR 300</strong>.</span></li>
                 <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">3</span><span>Save a clear screenshot of your successful transaction.</span></li>
                 <li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EAF2E8] text-xs font-extrabold text-[#355E3B]">4</span><span>Upload the screenshot below and submit it for admin verification.</span></li>
