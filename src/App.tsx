@@ -1314,9 +1314,12 @@ function Founder() {
     <section id="founder"
       className="mx-auto grid max-w-5xl items-center gap-8 px-5 py-16 md:grid-cols-[0.85fr_1.15fr]">
       <div className="mx-auto aspect-[4/4.5] w-full max-w-[340px] overflow-hidden rounded-2xl bg-gradient-to-br from-[#BDD2BE] to-[#527653] p-1 shadow-xl shadow-black/15">
-        <div className="grid h-full place-items-center rounded-[calc(1rem-2px)] bg-white/90 px-5 text-center text-sm font-medium text-[#355E3B]">
-          Founder photo<br />(add /public/founder.jpg)
-        </div>
+        <img
+          src="/founder.webp"
+          alt="Arslan Fayyaz, Founder and CEO of ARSFAMTECH"
+          className="h-full w-full rounded-[calc(1rem-2px)] object-cover object-center"
+          loading="lazy"
+        />
       </div>
 
       <div className="text-white">
